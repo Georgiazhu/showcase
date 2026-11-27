@@ -7,8 +7,8 @@
  * added here appears immediately on the client's project card.
  */
 
+import { apiError, isNoCapability } from './apiError.js'
 const DASHBOARD = '/api/portal/dashboard/'
-
 async function request(options = {}) {
   const res = await fetch(DASHBOARD, {
     credentials: 'same-origin',
@@ -16,22 +16,21 @@ async function request(options = {}) {
     headers: { Accept: 'application/json', ...options.headers },
   })
   const data = await res.json().catch(() => ({}))
-  if (res.status === 401 || res.status === 403) {
-    const err = new Error(data.error || 'Your session has expired. Please sign in again.')
-    err.authRequired = true
-    throw err
-  }
-  if (!res.ok) {
-    const err = new Error(data.error || `HTTP ${res.status}`)
-    err.status = res.status
-    throw err
-  }
+  // 401 = session expired. A 403 with a code is a refusal for this role, not an expired session.
+  if (!res.ok) throw apiError(res, data)
   return data
 }
 
 /** Active (not completed) projects owned by the signed-in customer. */
 export async function fetchProjects() {
-  const data = await request({ cache: 'no-store' })
+  let data
+  try {
+    data = await request({ cache: 'no-store' })
+  } catch (e) {
+    // A role without project access (shortlist.view) simply has no project list: not an error, not a sign-out.
+    if (isNoCapability(e)) return []
+    throw e
+  }
   const list = Array.isArray(data.projects) ? data.projects : []
   return list
     .filter((p) => p && p.id && !p.done)

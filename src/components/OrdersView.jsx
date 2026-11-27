@@ -208,7 +208,7 @@ export default function OrdersView({ onShowOrder, onAuthLost, onLoaded, onBack }
                     </p>
                   </div>
                   <span className="w-28 shrink-0 text-right text-[13px] font-semibold tabular-nums text-stone-900">
-                    {formatMoney(o.total, o.currency)}
+                    {o.total == null ? '' : formatMoney(o.total, o.currency)}
                   </span>
                   <span className="flex w-24 shrink-0 justify-center">
                     <StatusBadge status={o.status} />

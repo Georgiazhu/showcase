@@ -45,6 +45,10 @@ export async function checkSession() {
       authenticated: !!data.authenticated,
       configured: true,
       user: data.user || null,
+      // GET /api/showcase/auth summarises GET /api/client/me. member:false = signed in but not linked to a company
+      // (every public sign-up): the page says so instead of bouncing to the sign-in form.
+      member: data.member === true,
+      capabilities: Array.isArray(data.capabilities) ? data.capabilities.filter((c) => typeof c === 'string') : [],
     }
   } catch {
     return { authenticated: false, configured: true, error: 'Network error' }

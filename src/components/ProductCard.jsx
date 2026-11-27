@@ -10,7 +10,8 @@ import { productOutOfStock } from '../data/stock.js'
  * Thumbnail (Add to cart always visible) + name + sku + description + features
  * + Colors + Sizes + tiered pricing table + Price Includes
  */
-export default function ProductCard({ product, onOpenGallery, onAddToCart, onAddToProject, selectedProject, cartQtyFor }) {
+// canOrder / canShortlist come from the signed-in role; both default to true so older callers keep working.
+export default function ProductCard({ product, onOpenGallery, onAddToCart, onAddToProject, selectedProject, cartQtyFor, canOrder = true, canShortlist = true }) {
   // Identify the selected swatch by index: names may be blank, and two
   // swatches can share a name.
   const [activeIndex, setActiveIndex] = useState(null)
@@ -54,8 +55,10 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
             )}
           </div>
 
+          {(canOrder || canShortlist) && (
           <div className="cart-action pt-2.5">
             <div className="flex flex-col items-center gap-1.5">
+              {canOrder && (
               <button
                 type="button"
                 onClick={() => setAdding(true)}
@@ -68,6 +71,8 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
                 </svg>
                 Add to cart
               </button>
+              )}
+              {canShortlist && (<>
               <button
                 type="button"
                 onClick={() => onAddToProject?.(product)}
@@ -83,8 +88,10 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
               <span className="max-w-full truncate text-[10px] text-stone-500" title={selectedProject?.name || ''}>
                 {selectedProject ? `for ${selectedProject.name}` : 'Select a project above'}
               </span>
+              </>)}
             </div>
           </div>
+          )}
         </div>
 
         {/* Details */}

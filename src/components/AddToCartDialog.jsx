@@ -270,6 +270,7 @@ export default function AddToCartDialog({ product, onClose, onAdd, cartQtyFor })
                 </svg>
               </button>
             </div>
+            {Array.isArray(product.pricing) && product.pricing.length > 0 && (
             <span className="text-[13px] tabular-nums text-stone-600">
               {symbol}
               {formatAmount(unit * quantity)}
@@ -278,6 +279,7 @@ export default function AddToCartDialog({ product, onClose, onAdd, cartQtyFor })
                 {formatAmount(unit)} each)
               </span>
             </span>
+            )}
           </div>
           <p className="mt-2 min-h-[1em] text-[12px]" aria-live="polite">
             {avail === null ? null : avail <= 0 ? (

@@ -3,9 +3,12 @@
  *
  * Orders are created and priced on the server; the client only sends what was
  * picked (product, colour, size, quantity) plus the contact details.
- * A 401 (signed out) or 403 (no Showcase access) throws an error with authRequired = true
- * so the app can return to sign-in. Orders are per account: only your own are returned.
+ * A 401 (signed out) throws an error with authRequired = true so the app can return to sign-in.
+ * A 403 keeps its code: NO_CAPABILITY (this role may not order, err.noCapability), NO_MEMBERSHIP /
+ * MEMBER_DISABLED (err.noAccess). Orders are per account: only your own are returned.
+ * Amounts (total, unitPrice, currency) are absent for a role without price.view; callers must not print 0.
  */
+import { apiError } from './apiError.js'
 async function request(url, options = {}) {
   const res = await fetch(url, {
     credentials: 'same-origin',
@@ -13,20 +16,10 @@ async function request(url, options = {}) {
     headers: { Accept: 'application/json', ...options.headers },
   })
   const data = await res.json().catch(() => ({}))
-  if (res.status === 401) {
-    const err = new Error('Your session has expired. Please sign in again.')
-    err.authRequired = true
-    throw err
-  }
-  if (res.status === 403 && data.showcaseAccess === false) {
-    const err = new Error(data.error || 'This account does not have Showcase access')
-    err.authRequired = true
-    err.noAccess = true
-    throw err
-  }
+  if (res.status === 401) throw apiError(res, data)
   if (!res.ok) {
-    const err = new Error(data.error || `HTTP ${res.status}`)
-    err.status = res.status
+    // apiError keeps status and code (NO_CAPABILITY, NO_MEMBERSHIP ...): a 403 is a refusal, not a sign-out.
+    const err = apiError(res, data)
     // A 409 from cancel carries the order's current state so the view can re-render it.
     if (data.order && typeof data.order === 'object') err.order = data.order
     // A 409 INSUFFICIENT_STOCK from placing an order lists the short lines.

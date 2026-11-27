@@ -18,6 +18,7 @@ export default function ShowcaseNav({
   onOpenCart,
   onOpenOrders,
   currentView = 'catalogue',
+  canOrder = true,
 }) {
   const [open, setOpen] = useState(false)
   const [activeId, setActiveId] = useState(categories[0]?.id ?? null)
@@ -112,6 +113,7 @@ export default function ShowcaseNav({
                 </li>
               )
             })}
+            {canOrder && (
             <li className="ml-auto flex shrink-0 items-center gap-2 pl-4">
               <button type="button" onClick={onOpenOrders}
                 className="rounded-full border border-stone-300 px-3 py-1.5 text-[12px] font-medium text-stone-700 hover:border-stone-900">
@@ -123,6 +125,7 @@ export default function ShowcaseNav({
                 Cart{cartCount > 0 ? ` (${cartCount})` : ''}
               </button>
             </li>
+            )}
           </ul>
         </nav>
       </div>

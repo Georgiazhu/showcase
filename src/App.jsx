@@ -18,9 +18,13 @@ export default function App() {
   const [gallery, setGallery] = useState({ images: [], index: null, title: '' })
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(null)
-  // 'checking' | 'error' | 'anon' | 'authed'
+  // 'checking' | 'error' | 'anon' | 'noaccess' | 'authed'
   const [authState, setAuthState] = useState('checking')
   const [user, setUser] = useState(null)
+  // What this account may do (from the server, GET /api/showcase/auth). The page only shows controls the role
+  // can use; the server refuses the rest anyway. Absent price and stock fields are normal for some roles.
+  const [caps, setCaps] = useState([])
+  const can = useCallback((c) => caps.includes(c), [caps])
   // Server-side session configuration problem (fail closed; do not redirect in a loop).
   const [serviceError, setServiceError] = useState('')
 
@@ -51,7 +55,7 @@ export default function App() {
 
   const loadProjects = useCallback(async () => {
     try {
-      const list = await fetchProjects()
+      const list = await fetchProjects() // [] for a role without shortlist.view
       setProjects(list)
       setSelectedProject((cur) => (cur && list.some((p) => p.id === cur) ? cur : list[0]?.id || ''))
     } catch (e) {
@@ -83,6 +87,10 @@ export default function App() {
         handleAuthLost()
         return
       }
+      if (e?.noAccess) {
+        setAuthState('noaccess')
+        return
+      }
       setLoadError(e?.message || 'Failed to load content')
     }
   }, [handleAuthLost])
@@ -104,6 +112,12 @@ export default function App() {
         return
       }
       setUser(s.user)
+      setCaps(s.capabilities || [])
+      // Signed in, but not a member of a company (a public sign-up): say so, do not loop back to the sign-in form.
+      if (!s.member) {
+        setAuthState('noaccess')
+        return
+      }
       setAuthState('authed')
       setCart(loadCart())
       await loadContent()
@@ -375,6 +389,26 @@ export default function App() {
     )
   }
 
+  if (authState === 'noaccess') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
+        <div className="max-w-md">
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Showcase</p>
+          <h1 className="mt-3 text-2xl font-semibold text-stone-900">No access to this Showcase</h1>
+          <p className="mt-2 text-sm text-stone-500">
+            This account is not linked to a company, or its access has been turned off. Ask your company administrator
+            for an invitation, or contact Cyndi Global.
+          </p>
+          <button
+            onClick={handleLogout}
+            className="mt-5 rounded-full bg-stone-900 px-5 py-2 text-[13px] font-medium text-white transition hover:bg-stone-700"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    )
+  }
   // No Portal session — use the Portal login page, never a second sign-in form.
   if (authState === 'anon') {
     return (
@@ -433,6 +467,9 @@ export default function App() {
   })
   const imageCount = totalImages.size
 
+  const canOrder = can('order.place')
+  const canSeePrice = can('price.view')
+  const canShortlist = can('selection.edit')
   const onCart = view === 'cart'
   const onOrder = view === 'order'
   const onOrders = view === 'orders'
@@ -455,9 +492,11 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'instant' })
         }}
         currentView={view}
+        canOrder={canOrder}
       />
 
-      {/* Every pick from this page is linked to a project's Shortlist. */}
+      {/* Every pick from this page is linked to a project's Shortlist (roles with project access only). */}
+      {can('shortlist.view') && (
       <div className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 lg:px-10">
           <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">
@@ -489,6 +528,7 @@ export default function App() {
           >
             My projects ↗
           </a>
+          {can('project.create') && (
           <div className="ml-auto flex items-center gap-2">
             <input
               value={newProjectTitle}
@@ -522,8 +562,10 @@ export default function App() {
               {creatingProject ? 'Creating…' : 'Create'}
             </button>
           </div>
+          )}
         </div>
       </div>
+      )}
 
       {onOrders ? (
         <OrdersView
@@ -576,7 +618,8 @@ export default function App() {
             imageCount={imageCount}
           />
 
-          {/* Disclaimer — a centred callout card rather than a full-bleed white bar */}
+          {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
+          {canSeePrice && (
           <div className="bg-[#faf9f6]">
             <div className="mx-auto max-w-[1400px] px-5 pb-2 lg:px-10">
               <div className="mx-auto flex max-w-3xl items-start gap-3.5 rounded-xl border border-stone-200 bg-white/70 px-5 py-4">
@@ -593,7 +636,7 @@ export default function App() {
               </div>
             </div>
           </div>
-
+          )}
           {/* Products — Kotis .showcase-products-wrapper */}
           <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
             {categories.map((category) => (
@@ -610,8 +653,10 @@ export default function App() {
                       key={product.id}
                       product={{ ...product, categoryName: category.name }}
                       onOpenGallery={openGallery}
-                      onAddToCart={handleAddToCart}
-                      onAddToProject={handleAddToProject}
+                      onAddToCart={canOrder ? handleAddToCart : undefined}
+                      onAddToProject={canShortlist ? handleAddToProject : undefined}
+                      canOrder={canOrder}
+                      canShortlist={canShortlist}
                       selectedProject={projects.find((p) => p.id === selectedProject)}
                       cartQtyFor={cartQtyFor}
                     />

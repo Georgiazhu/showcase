@@ -1,4 +1,5 @@
 import localData from './showcase.json'
+import { apiError } from './apiError.js'
 
 /**
  * Data source: the live API (the content edited in the admin console).
@@ -12,14 +13,10 @@ export async function fetchShowcase() {
     credentials: 'same-origin',
   })
 
-  if (res.status === 401 || res.status === 403) {
-    const data = await res.json().catch(() => ({}))
-    const err = new Error(res.status === 403 ? data.error || 'This account does not have Showcase access' : 'Unauthorized')
-    err.authRequired = true
-    err.noAccess = res.status === 403
-    throw err
+  if (!res.ok) {
+    // 401 -> sign in again. 403 NO_MEMBERSHIP / MEMBER_DISABLED -> err.noAccess (the page explains, no redirect loop).
+    throw apiError(res, await res.json().catch(() => ({})), res.status === 403 ? 'This account does not have Showcase access' : '')
   }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
   const data = await res.json()
   if (!data || !Array.isArray(data.categories) || !data.categories.length) {

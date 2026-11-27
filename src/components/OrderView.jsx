@@ -74,6 +74,8 @@ export default function OrderView({
   }
 
   const items = Array.isArray(order.items) ? order.items : []
+  // A role without price.view gets no amounts at all (the keys are absent): show none instead of 0.00.
+  const hasAmounts = order.total != null
   const total = Number(order.total) || 0
   const units = Number(order.itemCount) || items.reduce((n, i) => n + (Number(i.quantity) || 0), 0)
   const orderSym = currencySymbol(order.currency || items[0]?.currency)
@@ -376,6 +378,7 @@ export default function OrderView({
                   <div className="mt-3 border-t border-stone-100 pt-3">
                     <table className="quantity-table w-auto">
                       <tbody>
+                        {hasAmounts && (
                         <tr>
                           <td className="pr-6">Unit price</td>
                           <td className="tabular-nums">
@@ -383,10 +386,12 @@ export default function OrderView({
                             {formatAmount(unit)}
                           </td>
                         </tr>
+                        )}
                         <tr>
                           <td className="pr-6">Quantity</td>
                           <td className="tabular-nums">{it.quantity}</td>
                         </tr>
+                        {hasAmounts && (
                         <tr>
                           <td className="pr-6 font-bold">Line total</td>
                           <td className="font-bold tabular-nums">
@@ -394,6 +399,7 @@ export default function OrderView({
                             {formatAmount(line)}
                           </td>
                         </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -417,6 +423,7 @@ export default function OrderView({
               <dt className="text-stone-500">Total units</dt>
               <dd className="font-medium tabular-nums text-stone-900">{units}</dd>
             </div>
+            {hasAmounts && (
             <div className="flex justify-between border-t border-stone-200 pt-2">
               <dt className="font-bold text-stone-900">Estimated total</dt>
               <dd className="font-bold tabular-nums text-stone-900">
@@ -424,6 +431,7 @@ export default function OrderView({
                 {formatAmount(total)}
               </dd>
             </div>
+            )}
           </dl>
           <p className="mt-4 rounded-lg bg-[#f2efe9] px-3 py-2.5 text-[11px] leading-relaxed text-stone-600">
             Indicative unit pricing, pre-tax and pre-shipping, at the stated MOQ. Custom artwork
