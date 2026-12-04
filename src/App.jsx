@@ -28,8 +28,6 @@ export default function App() {
   const [cart, setCart] = useState([])
   // 'catalogue' | 'cart' | 'order' | 'orders'
   const [view, setView] = useState('catalogue')
-  // 'full' | 'compact'. The admin's Page info sets the default; a visitor can switch.
-  const [displayMode, setDisplayMode] = useState('full')
   const [order, setOrder] = useState(null)
   const [justPlaced, setJustPlaced] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -89,12 +87,6 @@ export default function App() {
       setLoadError(e?.message || 'Failed to load content')
     }
   }, [handleAuthLost])
-
-  // Compact display is configured in /admin/showcase (Page info). Reloading
-  // content re-applies the admin default so a saved change shows up immediately.
-  useEffect(() => {
-    if (data?.meta) setDisplayMode(data.meta.compactMode ? 'compact' : 'full')
-  }, [data?.meta])
 
   // Any valid Portal session is enough. No second Showcase sign-in and no
   // showcase_access flag are checked here.
@@ -603,31 +595,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* View switch — compact shows only image / MOQ / lead time / colours / sizes / price */}
-          <div className="bg-[#faf9f6]">
-            <div className="mx-auto flex max-w-[1400px] items-center justify-end gap-2 px-5 pb-1 pt-2 lg:px-10">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">View</span>
-              <div className="inline-flex rounded-full border border-stone-300 bg-white p-0.5">
-                {[
-                  ['full', 'Full'],
-                  ['compact', 'Compact'],
-                ].map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setDisplayMode(mode)}
-                    aria-pressed={displayMode === mode}
-                    className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                      displayMode === mode ? 'bg-stone-900 text-white' : 'text-stone-500 hover:text-stone-900'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {/* Products — Kotis .showcase-products-wrapper */}
           <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
             {categories.map((category) => (
@@ -638,15 +605,9 @@ export default function App() {
                     {category.products?.length || 0} products
                   </span>
                 </div>
-                <div
-                  className={
-                    displayMode === 'compact'
-                      ? 'grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
-                      : 'grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-                  }
-                >
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {category.products.map((product) => (
-                    displayMode === 'compact' ? (
+                    product.compact ? (
                       <CompactProductCard
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
