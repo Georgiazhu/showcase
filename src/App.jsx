@@ -14,7 +14,7 @@ import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.j
 import ProjectBanner from './components/ProjectBanner.jsx'
 import AddToShortlistDialog from './components/AddToShortlistDialog.jsx'
 import {
-  addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, projectItemToProduct, readProjectParams,
+  addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
 } from './data/selection.js'
 
 export default function App() {
@@ -221,7 +221,7 @@ export default function App() {
       if (!product || !projectNo) throw { text: 'Could not add this product.' }
       try {
         const draft = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
-        const r = await addSelectionLine(projectNo, { revision: draft, productId: product.id, colorId, size, qty })
+        const r = await addSelectionLine(projectNo, { revision: draft, productId: product.id, colorId, size, qty, hidden: product.hidden })
         setProjectCtx((cur) => (cur ? { ...cur, sheet: r.sheet || cur.sheet } : cur))
         setShortlistDialog(null)
         setToast({
@@ -385,15 +385,15 @@ export default function App() {
     const cats = data?.categories || []
     if (!projectCtx || projectCtx.status === 'denied') return cats
     if (projectCtx.status !== 'ready') return []
-    const order = new Map((projectCtx.items || []).map((it, i) => [it.productId, i]))
+    const order = new Map((projectCtx.items || []).filter((it) => !isHiddenProduct(it)).map((it, i) => [it.productId, i]))
     const seen = new Set()
     const out = []
     cats.forEach((c) => {
-      const ps = (c.products || []).filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id) - order.get(b.id))
+      const ps = (c.products || []).filter((p) => order.has(p.id) && !isHiddenProduct(p)).sort((a, b) => order.get(a.id) - order.get(b.id))
       ps.forEach((p) => seen.add(p.id))
       if (ps.length) out.push({ ...c, products: ps })
     })
-    const rest = (projectCtx.items || []).filter((it) => !seen.has(it.productId)).map(projectItemToProduct)
+    const rest = (projectCtx.items || []).filter((it) => !seen.has(it.productId)).map(projectItemToProduct).filter(Boolean)
     if (rest.length) out.push({ id: 'project-showcase', name: 'Showcase', products: rest })
     return out
   }, [data, projectCtx])

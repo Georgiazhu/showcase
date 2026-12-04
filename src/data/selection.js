@@ -38,9 +38,17 @@ async function getJson(url) {
   return data
 }
 
+/**
+ * A hidden product is never offered to a client. The server already leaves it out of every client answer; this is the second line
+ * of defence for an answer that still carries the flag (a value of true, 1 or '1').
+ */
+export function isHiddenProduct(x) {
+  return x?.hidden === true || x?.hidden === 1 || x?.hidden === '1'
+}
 /** { project:{projectNo,title,phase}, showcase, items:[{productId,sku,name,image,note,colors:[{id,name,hex}],sizes,priceTiers?}], sheet:{status,revision}|null } */
-export function fetchProjectShowcase(projectNo) {
-  return getJson(`/api/client/projects/${encodeURIComponent(projectNo)}/showcase`)
+export async function fetchProjectShowcase(projectNo) {
+  const data = await getJson(`/api/client/projects/${encodeURIComponent(projectNo)}/showcase`)
+  return Array.isArray(data?.items) ? { ...data, items: data.items.filter((it) => !isHiddenProduct(it)) } : data
 }
 
 /** The project's selection sheet with its lines, or null. */
@@ -51,7 +59,9 @@ export async function fetchSheet(projectNo) {
 }
 
 /** Adds one line to the draft sheet. Throws the apiError with `code` (NOT_DRAFT, STALE_VERSION, ...) and, for a stale revision, `currentRevision`. */
-export async function addSelectionLine(projectNo, { revision, productId, colorId, size, qty, note }) {
+export async function addSelectionLine(projectNo, { revision, productId, colorId, size, qty, note, hidden }) {
+  // Never send an add for a product that is flagged hidden (it should not be on screen at all).
+  if (isHiddenProduct({ hidden })) throw Object.assign(new Error('This product is not offered'), { code: 'NOT_IN_SHOWCASE', status: 409 })
   const line = { op: 'add', productId, qty }
   if (colorId) line.colorId = colorId
   if (size) line.size = size
@@ -105,8 +115,9 @@ export function addErrorMessage(e) {
   }
 }
 
-/** A card for a Showcase list entry that the catalogue answer does not carry (same fields the card reads). */
+/** A card for a Showcase list entry that the catalogue answer does not carry (same fields the card reads). Hidden entries have no card. */
 export function projectItemToProduct(it) {
+  if (isHiddenProduct(it)) return null
   const colors = Array.isArray(it.colors) ? it.colors.map((c) => ({ name: c.name || '', hex: c.hex || '' })) : []
   return {
     id: it.productId,
