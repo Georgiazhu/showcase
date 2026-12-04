@@ -11,9 +11,11 @@ import { fetchShowcase } from './data/loadShowcase.js'
 import { checkSession, logout, portalLoginUrl, redirectToPortalLogin } from './data/session.js'
 import { addItem, lineKey, loadCart, removeItem, saveCart, updateQuantity } from './data/cart.js'
 import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.js'
+import ProjectBanner from './components/ProjectBanner.jsx'
+import AddToShortlistDialog from './components/AddToShortlistDialog.jsx'
 import {
-  addToShortlist, createProject, fetchProjects, loadSelectedProject, saveSelectedProject,
-} from './data/projects.js'
+  addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, projectItemToProduct, readProjectParams,
+} from './data/selection.js'
 
 export default function App() {
   const [gallery, setGallery] = useState({ images: [], index: null, title: '' })
@@ -39,14 +41,13 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [toast, setToast] = useState('')
 
-  // A Showcase selection must belong to a project — these are the client's
-  // active projects, and the one currently being selected into.
-  const [projects, setProjects] = useState([])
-  const [selectedProject, setSelectedProject] = useState(() => loadSelectedProject())
-  const [newProjectTitle, setNewProjectTitle] = useState('')
-  const [newProjectBrief, setNewProjectBrief] = useState('')
-  const [newProjectCity, setNewProjectCity] = useState('')
-  const [creatingProject, setCreatingProject] = useState(false)
+  // The Portal's Shortlist tab opens /showcase/?project=PRJ-...&return=shortlist (D41). With it this page lists only that
+  // project's published Showcase and adds products to its Shortlist; without it the page is browse-only for the Shortlist (D29).
+  const [params] = useState(() => readProjectParams(window.location.search))
+  const projectNo = params.projectNo
+  // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
+  const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
+  const [shortlistDialog, setShortlistDialog] = useState(null)
 
   // Session expired mid-flow: use the same Portal login page as a fresh visit.
   // The cart stays in localStorage, so returning after signing in keeps it.
@@ -54,29 +55,47 @@ export default function App() {
     redirectToPortalLogin()
   }, [])
 
-  const loadProjects = useCallback(async () => {
+  // The project's published Showcase list and its selection sheet (to mark products already on it).
+  const loadProjectCtx = useCallback(async (capList) => {
+    if (!projectNo) return
+    // A role without shortlist.view (the shared storefront account, a buyer) has no project Shortlist: plain catalogue.
+    if (Array.isArray(capList) && !capList.includes('shortlist.view')) {
+      setProjectCtx({ status: 'denied' })
+      return
+    }
     try {
-      const list = await fetchProjects() // [] for a role without shortlist.view
-      setProjects(list)
-      setSelectedProject((cur) => (cur && list.some((p) => p.id === cur) ? cur : list[0]?.id || ''))
+      const sc = await fetchProjectShowcase(projectNo)
+      let sheet = sc.sheet && typeof sc.sheet === 'object' ? { ...sc.sheet } : null
+      try {
+        sheet = (await fetchSheet(projectNo)) || sheet
+      } catch (e) {
+        if (e?.authRequired) throw e // any other failure: the status and revision from the Showcase answer are enough
+      }
+      setProjectCtx({
+        status: 'ready', title: String(sc.project?.title || projectNo), items: Array.isArray(sc.items) ? sc.items : [], sheet,
+      })
     } catch (e) {
       if (e?.authRequired) handleAuthLost()
-      else setProjects([])
+      else if (e?.noAccess) setAuthState('noaccess')
+      else if (e?.noCapability) setProjectCtx({ status: 'denied' })
+      else if (e?.code === 'NO_PUBLISHED_SHOWCASE') setProjectCtx({ status: 'unpublished' })
+      else if (e?.status === 404) setProjectCtx({ status: 'notfound' })
+      else setProjectCtx((cur) => (cur && cur.status === 'ready' ? cur : { status: 'error' }))
     }
-  }, [handleAuthLost])
+  }, [projectNo, handleAuthLost])
 
-  // A push made in the admin console should show up when the client returns to
+  // A change made in the Portal or by Cyndi (Showcase list, reopened sheet) should show up when the client returns to
   // this tab. Refresh on tab focus and at a low-frequency interval.
   useEffect(() => {
-    if (authState !== 'authed') return undefined
-    const refresh = () => { if (!document.hidden) loadProjects() }
+    if (authState !== 'authed' || !projectNo) return undefined
+    const refresh = () => { if (!document.hidden) loadProjectCtx(caps) }
     document.addEventListener('visibilitychange', refresh)
     const timer = window.setInterval(refresh, 30000)
     return () => {
       document.removeEventListener('visibilitychange', refresh)
       window.clearInterval(timer)
     }
-  }, [authState, loadProjects])
+  }, [authState, projectNo, caps, loadProjectCtx])
 
   const loadContent = useCallback(async () => {
     try {
@@ -122,12 +141,12 @@ export default function App() {
       setAuthState('authed')
       setCart(loadCart())
       await loadContent()
-      await loadProjects()
+      await loadProjectCtx(s.capabilities || [])
     })
     return () => {
       alive = false
     }
-  }, [loadContent, loadProjects])
+  }, [loadContent, loadProjectCtx])
 
   const handleLogout = useCallback(async () => {
     await logout()
@@ -180,55 +199,49 @@ export default function App() {
     [cart, persist],
   )
 
-  // ---- Project-linked selections ---------------------------------------
-  const handleSelectProject = useCallback((no) => {
-    setSelectedProject(no)
-    saveSelectedProject(no)
-  }, [])
-
-  const handleCreateProject = useCallback(async () => {
-    const title = newProjectTitle.trim()
-    if (!title) {
-      setToast({ type: 'error', text: 'Enter a project name first' })
-      return
-    }
-    setCreatingProject(true)
-    try {
-      const no = await createProject(title, newProjectBrief.trim(), newProjectCity.trim())
-      setNewProjectTitle('')
-      setNewProjectBrief('')
-      setNewProjectCity('')
-      await loadProjects()
-      handleSelectProject(no)
-      setToast({ type: 'success', text: `${no} created — now pick products for it` })
-    } catch (e) {
-      if (e?.authRequired) handleAuthLost(e)
-      else setToast({ type: 'error', text: e?.message || 'Could not create project' })
-    } finally {
-      setCreatingProject(false)
-    }
-  }, [newProjectTitle, newProjectBrief, newProjectCity, loadProjects, handleSelectProject, handleAuthLost])
+  // ---- Project Shortlist (project mode only) ---------------------------
+  const canAddToProject = can('selection.edit') && projectCtx?.status === 'ready'
 
   const handleAddToProject = useCallback(
-    async (product) => {
-      if (!selectedProject) {
-        setToast({ type: 'error', text: 'Choose a project above first' })
+    (product) => {
+      if (projectCtx?.status !== 'ready') return
+      if (projectCtx.sheet?.status === 'confirmed') {
+        setToast({ type: 'error', text: 'Reopen the Shortlist to add products' })
         return
       }
+      setShortlistDialog(product)
+    },
+    [projectCtx],
+  )
+
+  // Called by the dialog; rejects with { text } so the dialog can show the refusal next to the form.
+  const handleConfirmAdd = useCallback(
+    async ({ colorId, size, qty }) => {
+      const product = shortlistDialog
+      if (!product || !projectNo) throw { text: 'Could not add this product.' }
       try {
-        const r = await addToShortlist(selectedProject, product.id)
+        const draft = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
+        const r = await addSelectionLine(projectNo, { revision: draft, productId: product.id, colorId, size, qty })
+        setProjectCtx((cur) => (cur ? { ...cur, sheet: r.sheet || cur.sheet } : cur))
+        setShortlistDialog(null)
         setToast({
           type: 'success',
-          text: r.added
-            ? `${product.name} added to ${selectedProject} Shortlist`
-            : `${product.name} is already in this project's Shortlist`,
+          cart: false,
+          text: `${product.name} added to the Shortlist`,
+          href: backToShortlistUrl(projectNo),
+          linkLabel: 'Back to Shortlist',
         })
       } catch (e) {
-        if (e?.authRequired) handleAuthLost(e)
-        else setToast({ type: 'error', text: e?.message || 'Could not add to project' })
+        if (e?.authRequired) {
+          handleAuthLost()
+          throw { text: 'Your session has expired. Redirecting to sign-in…' }
+        }
+        const m = addErrorMessage(e)
+        if (m.reload) loadProjectCtx(caps)
+        throw { text: m.text }
       }
     },
-    [selectedProject, handleAuthLost],
+    [shortlistDialog, projectNo, projectCtx, caps, handleAuthLost, loadProjectCtx],
   )
 
   const handleQuantity = useCallback(
@@ -344,7 +357,7 @@ export default function App() {
   // Toast auto-dismiss.
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(''), 2600)
+    const t = setTimeout(() => setToast(''), toast.href ? 6000 : 2600)
     return () => clearTimeout(t)
   }, [toast])
 
@@ -358,6 +371,40 @@ export default function App() {
     })
     return map
   }, [data])
+
+  // Project mode: only the project's published Showcase products, in Cyndi's order inside each category. A product that is on
+  // the list but missing from the catalogue answer still gets a card, built from the list entry.
+  const projectItemsById = useMemo(() => {
+    const map = {}
+    ;(projectCtx?.items || []).forEach((it) => {
+      map[it.productId] = it
+    })
+    return map
+  }, [projectCtx])
+  const viewCategories = useMemo(() => {
+    const cats = data?.categories || []
+    if (!projectCtx || projectCtx.status === 'denied') return cats
+    if (projectCtx.status !== 'ready') return []
+    const order = new Map((projectCtx.items || []).map((it, i) => [it.productId, i]))
+    const seen = new Set()
+    const out = []
+    cats.forEach((c) => {
+      const ps = (c.products || []).filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id) - order.get(b.id))
+      ps.forEach((p) => seen.add(p.id))
+      if (ps.length) out.push({ ...c, products: ps })
+    })
+    const rest = (projectCtx.items || []).filter((it) => !seen.has(it.productId)).map(projectItemToProduct)
+    if (rest.length) out.push({ id: 'project-showcase', name: 'Showcase', products: rest })
+    return out
+  }, [data, projectCtx])
+  // Lines per product on the project's sheet, to mark the cards.
+  const sheetLinesByProduct = useMemo(() => {
+    const map = {}
+    ;(projectCtx?.sheet?.lines || []).forEach((l) => {
+      map[l.productId] = (map[l.productId] || 0) + 1
+    })
+    return map
+  }, [projectCtx])
 
   // The badge counts distinct lines, not units - a 500-piece line is one line.
   const cartCount = cart.length
@@ -455,7 +502,8 @@ export default function App() {
     )
   }
 
-  const { meta, categories } = data
+  const { meta } = data
+  const categories = viewCategories
   const totalProducts = categories.reduce((n, c) => n + (c.products?.length || 0), 0)
 
   // Count distinct images across every product — the hero shows this so the
@@ -470,7 +518,7 @@ export default function App() {
 
   const canOrder = can('order.place')
   const canSeePrice = can('price.view')
-  const canShortlist = can('selection.edit')
+  const canShortlist = canAddToProject
   const onCart = view === 'cart'
   const onOrder = view === 'order'
   const onOrders = view === 'orders'
@@ -496,77 +544,10 @@ export default function App() {
         canOrder={canOrder}
       />
 
-      {/* Every pick from this page is linked to a project's Shortlist (roles with project access only). */}
-      {can('shortlist.view') && (
-      <div className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 lg:px-10">
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">
-            Selecting for project
-          </span>
-          {projects.length ? (
-            <select
-              value={selectedProject}
-              onChange={(e) => handleSelectProject(e.target.value)}
-              aria-label="Project for showcase selections"
-              className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-[12px] font-medium text-stone-900 outline-none transition focus:border-[#e07a3a]"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.id}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="text-[12px] font-medium text-[#b7410e]">
-              No active project — create one to link your picks.
-            </span>
-          )}
-          <a
-            href="/portal/dashboard/"
-            target="_blank"
-            rel="noreferrer"
-            className="text-[12px] font-medium text-stone-500 underline underline-offset-4 transition hover:text-stone-900"
-          >
-            My projects ↗
-          </a>
-          {can('project.create') && (
-          <div className="ml-auto flex items-center gap-2">
-            <input
-              value={newProjectTitle}
-              onChange={(e) => setNewProjectTitle(e.target.value)}
-              placeholder="New project name"
-              aria-label="New project name"
-              className="w-40 rounded-full border border-stone-300 px-3 py-1.5 text-[12px] text-stone-900 outline-none transition focus:border-[#e07a3a]"
-            />
-            <input
-              value={newProjectBrief}
-              onChange={(e) => setNewProjectBrief(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()}
-              placeholder="Brief (optional)"
-              aria-label="Project brief"
-              className="w-52 rounded-full border border-stone-300 px-3 py-1.5 text-[12px] text-stone-900 outline-none transition focus:border-[#e07a3a]"
-            />
-            <input
-              value={newProjectCity}
-              onChange={(e) => setNewProjectCity(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()}
-              placeholder="Delivery City"
-              aria-label="Delivery City"
-              className="w-36 rounded-full border border-stone-300 px-3 py-1.5 text-[12px] text-stone-900 outline-none transition focus:border-[#e07a3a]"
-            />
-            <button
-              type="button"
-              onClick={handleCreateProject}
-              disabled={creatingProject}
-              className="rounded-full border border-[#e07a3a] px-3 py-1.5 text-[12px] font-medium text-[#b7410e] transition hover:bg-[#e07a3a] hover:text-white disabled:opacity-50"
-            >
-              {creatingProject ? 'Creating…' : 'Create'}
-            </button>
-          </div>
-          )}
-        </div>
-      </div>
-      )}
+      {/* Project mode (?project=): "Adding to project ..." with a way back to the Shortlist tab. Otherwise a browse-only hint (D29). */}
+      {view === 'catalogue' && (projectCtx
+        ? <ProjectBanner mode="project" ctx={projectCtx} projectNo={projectNo} canEdit={can('selection.edit')} onRetry={() => loadProjectCtx(caps)} />
+        : can('shortlist.view') && <ProjectBanner mode="browse" />)}
 
       {onOrders ? (
         <OrdersView
@@ -640,6 +621,9 @@ export default function App() {
           )}
           {/* Products — Kotis .showcase-products-wrapper */}
           <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
+            {projectCtx?.status === 'ready' && !categories.length && (
+              <p className="pt-14 text-center text-sm text-stone-500">Cyndi has not added products to this Showcase yet.</p>
+            )}
             {categories.map((category) => (
               <section key={category.id} id={category.id} className="scroll-mt-32 pt-14">
                 <div className="quote-header-wrapper flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -665,7 +649,8 @@ export default function App() {
                         onAddToProject={canShortlist ? handleAddToProject : undefined}
                         canOrder={canOrder}
                         canShortlist={canShortlist}
-                        selectedProject={projects.find((p) => p.id === selectedProject)}
+                        selectedProject={canShortlist ? { id: projectNo, name: projectCtx.title } : undefined}
+                        onSheetLines={sheetLinesByProduct[product.id] || 0}
                         cartQtyFor={cartQtyFor}
                       />
                     )
@@ -725,6 +710,17 @@ export default function App() {
         onNavigate={navigate}
       />
 
+      {shortlistDialog && (
+        <AddToShortlistDialog
+          product={shortlistDialog}
+          item={projectItemsById[shortlistDialog.id]}
+          projectTitle={projectCtx?.title}
+          onSheet={sheetLinesByProduct[shortlistDialog.id] || 0}
+          onClose={() => setShortlistDialog(null)}
+          onAdd={handleConfirmAdd}
+        />
+      )}
+
       {/* Added-to-cart toast (success only; stock limits are shown inside the add dialog) */}
       {toast && (
         <div className="pointer-events-none fixed bottom-6 left-1/2 z-[120] -translate-x-1/2">
@@ -735,7 +731,11 @@ export default function App() {
             }`}
           >
             <span>{toast.text}</span>
-            {toast.type === 'error' ? null : (
+            {toast.href ? (
+              <a href={toast.href} className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
+                {toast.linkLabel || 'Open'}
+              </a>
+            ) : toast.type === 'error' || toast.cart === false ? null : (
               <button
                 type="button"
                 onClick={() => {

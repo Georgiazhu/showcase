@@ -1,0 +1,121 @@
+/**
+ * Project Shortlist from the Showcase page (S3a, workflow-redesign.md step 2 and 3).
+ *
+ * The Portal's Shortlist tab opens /showcase/?project=<PROJECT_NO>&return=shortlist. With that parameter this page
+ * lists only the project's published Showcase and adds products to the project's ONE selection sheet:
+ *   GET /api/client/projects/:no/showcase   the published list, colours (id, name, hex) and sizes per product
+ *   GET /api/client/shortlist?projectNo=    the sheet lines (to mark products already on it)
+ *   PUT /api/client/projects/:no/selection  { revision?, lines:[{ op:'add', productId, colorId?, size?, qty, note? }] }
+ * Products are only ever added here, never inside the Shortlist tab (D41). Without ?project= the page is browse-only (D29).
+ * The server checks every add again (capability selection.edit, published list, draft sheet); these answers are hints.
+ */
+import { apiError } from './apiError.js'
+
+const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
+const BACK_TO_SHORTLIST = '/portal/dashboard/#shortlist?project='
+
+/** The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server. */
+export function readProjectParams(search = '') {
+  const p = new URLSearchParams(search)
+  const raw = p.get('project') || ''
+  const projectNo = PROJECT_NO.test(raw) ? raw : ''
+  return { projectNo, invalid: raw !== '' && !projectNo, returnTo: p.get('return') === 'shortlist' ? 'shortlist' : '' }
+}
+
+/** Where "Back to Shortlist" goes: the Shortlist tab of the Portal, with the project preselected. */
+export function backToShortlistUrl(projectNo) {
+  return `${BACK_TO_SHORTLIST}${encodeURIComponent(projectNo)}`
+}
+
+async function readJson(res) {
+  return res.json().catch(() => ({}))
+}
+
+async function getJson(url) {
+  const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+  const data = await readJson(res)
+  if (!res.ok) throw apiError(res, data)
+  return data
+}
+
+/** { project:{projectNo,title,phase}, showcase, items:[{productId,sku,name,image,note,colors:[{id,name,hex}],sizes,priceTiers?}], sheet:{status,revision}|null } */
+export function fetchProjectShowcase(projectNo) {
+  return getJson(`/api/client/projects/${encodeURIComponent(projectNo)}/showcase`)
+}
+
+/** The project's selection sheet with its lines, or null. */
+export async function fetchSheet(projectNo) {
+  const data = await getJson(`/api/client/shortlist?projectNo=${encodeURIComponent(projectNo)}`)
+  const group = Array.isArray(data.projects) ? data.projects[0] : null
+  return group && group.sheet && typeof group.sheet === 'object' ? group.sheet : null
+}
+
+/** Adds one line to the draft sheet. Throws the apiError with `code` (NOT_DRAFT, STALE_VERSION, ...) and, for a stale revision, `currentRevision`. */
+export async function addSelectionLine(projectNo, { revision, productId, colorId, size, qty, note }) {
+  const line = { op: 'add', productId, qty }
+  if (colorId) line.colorId = colorId
+  if (size) line.size = size
+  if (note) line.note = note
+  const body = { lines: [line] }
+  if (Number.isInteger(revision) && revision > 0) body.revision = revision
+  const res = await fetch(`/api/client/projects/${encodeURIComponent(projectNo)}/selection`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await readJson(res)
+  if (!res.ok) {
+    const err = apiError(res, data)
+    if (Number.isInteger(data?.currentRevision)) err.currentRevision = data.currentRevision
+    throw err
+  }
+  return data
+}
+
+/** One plain sentence for a failed add. `reload` = the page should refresh the project data. */
+export function addErrorMessage(e) {
+  const code = e?.code || ''
+  if (e?.noCapability) return { text: 'Your role cannot add products to the Shortlist. Ask your company admin.', reload: false }
+  switch (code) {
+    case 'STALE_VERSION':
+      return { text: 'The Shortlist changed in the meantime (another tab or person). It has been reloaded. Please check and add again.', reload: true }
+    case 'NOT_IN_SHOWCASE':
+      return { text: 'Cyndi has taken this product off the Showcase. The list has been refreshed.', reload: true }
+    case 'NO_PUBLISHED_SHOWCASE':
+      return { text: 'The Showcase for this project is not published any more. Ask Cyndi.', reload: true }
+    case 'NOT_DRAFT':
+      return { text: 'Reopen the Shortlist to add products. A confirmed Shortlist cannot be changed.', reload: true }
+    case 'DUPLICATE_LINE':
+      return { text: 'This colour and size is already on the Shortlist. Change its quantity in the Shortlist tab.', reload: true }
+    case 'LINE_LIMIT':
+      return { text: 'The Shortlist has reached its limit of lines. Remove a line in the Shortlist tab first.', reload: false }
+    case 'INVALID_COLOUR':
+      return { text: 'This colour cannot be selected. Ask Cyndi to check the product.', reload: false }
+    case 'INVALID_SIZE':
+      return { text: 'This size cannot be selected. Choose another size or ask Cyndi.', reload: false }
+    case 'WRONG_PHASE':
+      return { text: 'This project is not collecting products at the moment. Ask Cyndi.', reload: true }
+    case 'RATE_LIMITED':
+      return { text: 'Too many changes in a short time. Wait a moment and try again.', reload: false }
+    case 'NOT_FOUND':
+      return { text: 'This project was not found.', reload: false }
+    default:
+      return { text: e?.status >= 500 || !e?.status ? 'Could not reach the server. Nothing was added.' : (e?.message || 'Could not add this product.'), reload: false }
+  }
+}
+
+/** A card for a Showcase list entry that the catalogue answer does not carry (same fields the card reads). */
+export function projectItemToProduct(it) {
+  const colors = Array.isArray(it.colors) ? it.colors.map((c) => ({ name: c.name || '', hex: c.hex || '' })) : []
+  return {
+    id: it.productId,
+    sku: it.sku || '',
+    name: it.name || it.sku || 'Product',
+    image: it.image || '',
+    gallery: it.image ? [it.image] : [],
+    colors,
+    sizes: Array.isArray(it.sizes) ? it.sizes : [],
+    pricing: Array.isArray(it.priceTiers) ? it.priceTiers : [],
+  }
+}
