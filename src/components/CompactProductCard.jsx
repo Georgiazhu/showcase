@@ -4,7 +4,7 @@ import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 
 /**
- * Compact product card — the quoting essentials only:
+ * Compact product card — product name plus the quoting essentials:
  * image, MOQ, lead time, colours, sizes and the quantity price table.
  * Description, features, materials, spec and price-notes are intentionally omitted.
  * Shares ProductImage / ColorSwatches / quantity-table styling with ProductCard.
@@ -45,8 +45,12 @@ export default function CompactProductCard({ product, onOpenGallery }) {
         </div>
 
         <div className="quote-details detail_view">
+          <h5 className="quote-name-text mt-2 text-[13px] font-bold leading-snug text-stone-900">
+            {product.name}
+          </h5>
+
           {(product.moq || product.leadTime) && (
-            <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
               {product.moq ? (
                 <p className="text-[12px] text-stone-500">
                   <span className="font-bold text-stone-700">MOQ:</span> {product.moq} pcs
