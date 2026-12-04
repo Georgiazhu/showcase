@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ShowcaseNav from './components/ShowcaseNav.jsx'
 import ShowcaseHeader from './components/ShowcaseHeader.jsx'
 import ProductCard from './components/ProductCard.jsx'
@@ -11,11 +11,17 @@ import { fetchShowcase } from './data/loadShowcase.js'
 import { checkSession, logout, portalLoginUrl, redirectToPortalLogin } from './data/session.js'
 import { addItem, lineKey, loadCart, removeItem, saveCart, updateQuantity } from './data/cart.js'
 import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.js'
-import ProjectBanner from './components/ProjectBanner.jsx'
-import AddToShortlistDialog from './components/AddToShortlistDialog.jsx'
+import ProjectBar from './components/ProjectBar.jsx'
+import ProjectPickerDialog from './components/ProjectPickerDialog.jsx'
+import SelectionTray from './components/SelectionTray.jsx'
+import ConfirmRemoveDialog from './components/ConfirmRemoveDialog.jsx'
 import {
-  addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
+  CONFIRMED_TEXT, addErrorMessage, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
 } from './data/selection.js'
+import {
+  addProduct, clearStoredProject, fetchPickable, linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, resolveStoredProject,
+  selectedProducts, storeProject,
+} from './data/picking.js'
 
 export default function App() {
   const [gallery, setGallery] = useState({ images: [], index: null, title: '' })
@@ -41,13 +47,21 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [toast, setToast] = useState('')
 
-  // The Portal's Shortlist tab opens /showcase/?project=PRJ-...&return=shortlist (D41). With it this page lists only that
-  // project's published Showcase and adds products to its Shortlist; without it the page is browse-only for the Shortlist (D29).
+  // The current project. It comes from ?project=PRJ-...&return=shortlist (the Portal's Shortlist and project pages), else, for a
+  // role that may edit selections, from the choice remembered in this browser (re-checked against the server). With a project the
+  // page lists only that project's published Showcase; without one it is browse-only and "Add to shortlist" asks for a project.
   const [params] = useState(() => readProjectParams(window.location.search))
-  const projectNo = params.projectNo
+  const [projectNo, setProjectNo] = useState(params.projectNo)
   // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
   const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
-  const [shortlistDialog, setShortlistDialog] = useState(null)
+  // Projects the bar menu offers (null = not loaded), a one-line notice for the bar, and the open dialogs.
+  const [pickable, setPickable] = useState(null)
+  const [notice, setNotice] = useState('')
+  const [picker, setPicker] = useState(null) // product the project picker is open for
+  const [trayOpen, setTrayOpen] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(null) // { productId, name, lineNos, lines }
+  const [busyIds, setBusyIds] = useState(() => new Set())
+  const projectRef = useRef(params.projectNo) // the project the page is on now; answers for another one are ignored
 
   // Session expired mid-flow: use the same Portal login page as a fresh visit.
   // The cart stays in localStorage, so returning after signing in keeps it.
@@ -56,39 +70,52 @@ export default function App() {
   }, [])
 
   // The project's published Showcase list and its selection sheet (to mark products already on it).
-  const loadProjectCtx = useCallback(async (capList) => {
-    if (!projectNo) return
+  const loadProjectCtx = useCallback(async (no, capList) => {
+    if (!no) return
+    const apply = (v) => { if (projectRef.current === no) setProjectCtx(v) }
     // A role without shortlist.view (the shared storefront account, a buyer) has no project Shortlist: plain catalogue.
     if (Array.isArray(capList) && !capList.includes('shortlist.view')) {
-      setProjectCtx({ status: 'denied' })
+      apply({ status: 'denied' })
       return
     }
     try {
-      const sc = await fetchProjectShowcase(projectNo)
+      const sc = await fetchProjectShowcase(no)
       let sheet = sc.sheet && typeof sc.sheet === 'object' ? { ...sc.sheet } : null
       try {
-        sheet = (await fetchSheet(projectNo)) || sheet
+        sheet = (await fetchSheet(no)) || sheet
       } catch (e) {
         if (e?.authRequired) throw e // any other failure: the status and revision from the Showcase answer are enough
       }
-      setProjectCtx({
-        status: 'ready', title: String(sc.project?.title || projectNo), items: Array.isArray(sc.items) ? sc.items : [], sheet,
+      apply({
+        status: 'ready', projectNo: no, title: String(sc.project?.title || no), items: Array.isArray(sc.items) ? sc.items : [], sheet,
       })
     } catch (e) {
       if (e?.authRequired) handleAuthLost()
       else if (e?.noAccess) setAuthState('noaccess')
-      else if (e?.noCapability) setProjectCtx({ status: 'denied' })
-      else if (e?.code === 'NO_PUBLISHED_SHOWCASE') setProjectCtx({ status: 'unpublished' })
-      else if (e?.status === 404) setProjectCtx({ status: 'notfound' })
-      else setProjectCtx((cur) => (cur && cur.status === 'ready' ? cur : { status: 'error' }))
+      else if (e?.noCapability) apply({ status: 'denied' })
+      else if (e?.code === 'NO_PUBLISHED_SHOWCASE') apply({ status: 'unpublished' })
+      else if (e?.status === 404) apply({ status: 'notfound' })
+      else if (projectRef.current === no) setProjectCtx((cur) => (cur && cur.status === 'ready' && cur.projectNo === no ? cur : { status: 'error' }))
     }
-  }, [projectNo, handleAuthLost])
+  }, [handleAuthLost])
+
+  // The projects the bar menu offers. Failures leave the old list; the server decides on every add anyway.
+  const refreshPickable = useCallback(async () => {
+    try {
+      const r = await fetchPickable()
+      setPickable(r.projects)
+      return r.projects
+    } catch (e) {
+      if (e?.authRequired) handleAuthLost()
+      return null
+    }
+  }, [handleAuthLost])
 
   // A change made in the Portal or by Cyndi (Showcase list, reopened sheet) should show up when the client returns to
   // this tab. Refresh on tab focus and at a low-frequency interval.
   useEffect(() => {
     if (authState !== 'authed' || !projectNo) return undefined
-    const refresh = () => { if (!document.hidden) loadProjectCtx(caps) }
+    const refresh = () => { if (!document.hidden) loadProjectCtx(projectNo, caps) }
     document.addEventListener('visibilitychange', refresh)
     const timer = window.setInterval(refresh, 30000)
     return () => {
@@ -133,20 +160,45 @@ export default function App() {
       }
       setUser(s.user)
       setCaps(s.capabilities || [])
+      const editor = (s.capabilities || []).includes('selection.edit')
       // Signed in, but not a member of a company (a public sign-up): say so, do not loop back to the sign-in form.
       if (!s.member) {
         setAuthState('noaccess')
         return
       }
+      // The current project: ?project= wins; else the remembered one when the server still offers it for picking.
+      let initial = params.projectNo
+      if (editor) {
+        const list = await refreshPickable()
+        if (!initial && !params.invalid) {
+          const stored = readStoredProject(s.user?.email)
+          initial = list ? resolveStoredProject(stored, list) : ''
+          if (stored && !initial && list) {
+            clearStoredProject(s.user?.email)
+            setNotice('Your last project is no longer open for picking. Choose a project to continue.')
+          }
+        }
+        if (initial) storeProject(s.user?.email, initial)
+      }
+      if (!alive) return
+      if (editor && params.invalid) {
+        setProjectCtx(null)
+        setNotice('That project link is not valid. Choose a project to continue.')
+      }
+      if (initial) {
+        projectRef.current = initial
+        setProjectNo(initial)
+        setProjectCtx({ status: 'loading' })
+      }
       setAuthState('authed')
       setCart(loadCart())
       await loadContent()
-      await loadProjectCtx(s.capabilities || [])
+      await loadProjectCtx(initial, s.capabilities || [])
     })
     return () => {
       alive = false
     }
-  }, [loadContent, loadProjectCtx])
+  }, [loadContent, loadProjectCtx, refreshPickable, params])
 
   const handleLogout = useCallback(async () => {
     await logout()
@@ -199,49 +251,146 @@ export default function App() {
     [cart, persist],
   )
 
-  // ---- Project Shortlist (project mode only) ---------------------------
-  const canAddToProject = can('selection.edit') && projectCtx?.status === 'ready'
+  // ---- Picking for the project --------------------------------------------
+  const editor = can('selection.edit')
+  const sheetStatus = projectCtx?.status === 'ready' ? projectCtx.sheet?.status : null
+  const confirmed = sheetStatus === 'confirmed'
+  const lineMap = useMemo(() => linesByProduct(projectCtx?.status === 'ready' ? projectCtx.sheet : null), [projectCtx])
+  const selected = useMemo(() => selectedProducts(projectCtx?.status === 'ready' ? projectCtx.sheet : null, projectCtx?.items), [projectCtx])
 
-  const handleAddToProject = useCallback(
-    (product) => {
-      if (projectCtx?.status !== 'ready') return
-      if (projectCtx.sheet?.status === 'confirmed') {
-        setToast({ type: 'error', text: 'Reopen the Shortlist to add products' })
-        return
+  const failWith = useCallback(
+    (e) => {
+      if (e?.authRequired) {
+        handleAuthLost()
+        return { text: 'Your session has expired. Redirecting to sign-in…' }
       }
-      setShortlistDialog(product)
+      const m = addErrorMessage(e)
+      if (m.reload && projectRef.current) loadProjectCtx(projectRef.current, caps)
+      return { text: m.text }
     },
-    [projectCtx],
+    [caps, handleAuthLost, loadProjectCtx],
+  )
+  const markBusy = useCallback((id, on) => {
+    setBusyIds((cur) => {
+      const next = new Set(cur)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const applySheet = useCallback(
+    (no, r) => {
+      if (projectRef.current !== no) return
+      if (r?.sheet) setProjectCtx((cur) => (cur && cur.status === 'ready' ? { ...cur, sheet: r.sheet } : cur))
+      else loadProjectCtx(no, caps)
+    },
+    [caps, loadProjectCtx],
   )
 
-  // Called by the dialog; rejects with { text } so the dialog can show the refusal next to the form.
-  const handleConfirmAdd = useCallback(
-    async ({ colorId, size, qty }) => {
-      const product = shortlistDialog
-      if (!product || !projectNo) throw { text: 'Could not add this product.' }
+  // Switch the page to another project: remembered per user, kept in the address so a refresh stays on it, never a full reload.
+  const chooseProject = useCallback(
+    (no) => {
+      if (!no || no === projectRef.current) return
+      projectRef.current = no
+      setProjectNo(no)
+      setProjectCtx({ status: 'loading' })
+      setNotice('')
+      setTrayOpen(false)
+      storeProject(user?.email, no)
       try {
-        const draft = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
-        const r = await addSelectionLine(projectNo, { revision: draft, productId: product.id, colorId, size, qty, hidden: product.hidden })
-        setProjectCtx((cur) => (cur ? { ...cur, sheet: r.sheet || cur.sheet } : cur))
-        setShortlistDialog(null)
-        setToast({
-          type: 'success',
-          cart: false,
-          text: `${product.name} added to the Shortlist`,
-          href: backToShortlistUrl(projectNo),
-          linkLabel: 'Back to Shortlist',
-        })
+        const u = new URL(window.location.href)
+        u.searchParams.set('project', no)
+        window.history.replaceState(null, '', `${u.pathname}${u.search}${u.hash}`)
+      } catch {
+        /* the address is only a convenience */
+      }
+      loadProjectCtx(no, caps)
+    },
+    [user, caps, loadProjectCtx],
+  )
+
+  const doRemove = useCallback(
+    async (row) => {
+      const no = projectRef.current
+      if (!no) return
+      markBusy(row.productId, true)
+      try {
+        const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
+        const r = await removeProduct(no, row.lineNos, rev)
+        applySheet(no, r)
+        setToast({ type: 'success', cart: false, text: `${row.name} removed from the Shortlist` })
+        refreshPickable()
       } catch (e) {
-        if (e?.authRequired) {
-          handleAuthLost()
-          throw { text: 'Your session has expired. Redirecting to sign-in…' }
-        }
-        const m = addErrorMessage(e)
-        if (m.reload) loadProjectCtx(caps)
-        throw { text: m.text }
+        setToast({ type: 'error', text: failWith(e).text })
+      } finally {
+        markBusy(row.productId, false)
       }
     },
-    [shortlistDialog, projectNo, projectCtx, caps, handleAuthLost, loadProjectCtx],
+    [projectCtx, applySheet, failWith, markBusy, refreshPickable],
+  )
+
+  const doAdd = useCallback(
+    async (product) => {
+      const no = projectRef.current
+      if (!no) return
+      markBusy(product.id, true)
+      try {
+        const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
+        const r = await addProduct(no, { productId: product.id, revision: rev, hidden: product.hidden })
+        applySheet(no, r)
+        setToast({ type: 'success', cart: false, text: `${product.name} added to the Shortlist`, href: backToShortlistUrl(no), linkLabel: 'Go to Shortlist' })
+        refreshPickable()
+      } catch (e) {
+        setToast({ type: 'error', text: failWith(e).text })
+      } finally {
+        markBusy(product.id, false)
+      }
+    },
+    [projectCtx, applySheet, failWith, markBusy, refreshPickable],
+  )
+
+  // "Remove" from a card or the tray: a plain default line goes at once, anything with quantities or notes is confirmed first.
+  const requestRemove = useCallback(
+    (row) => {
+      if (row.needsConfirm) setConfirmRemove(row)
+      else doRemove(row)
+    },
+    [doRemove],
+  )
+  const handleTogglePick = useCallback(
+    (product) => {
+      if (!projectNo) {
+        setPicker(product)
+        return
+      }
+      if (projectCtx?.status !== 'ready' || confirmed) return
+      const lines = lineMap[product.id] || []
+      if (lines.length) {
+        requestRemove({
+          productId: product.id, name: product.name, lineNos: lines.map((l) => l.lineNo), lines: lines.length, needsConfirm: removalNeedsConfirm(lines),
+        })
+      } else {
+        doAdd(product)
+      }
+    },
+    [projectNo, projectCtx, confirmed, lineMap, requestRemove, doAdd],
+  )
+  // From the project picker: add to the chosen project, then switch the page to it. Rejects with { text } for the dialog.
+  const handlePickerChoose = useCallback(
+    async (project) => {
+      const product = picker
+      if (!product) return
+      try {
+        await addProduct(project.projectNo, { productId: product.id, hidden: product.hidden })
+      } catch (e) {
+        throw failWith(e)
+      }
+      setPicker(null)
+      chooseProject(project.projectNo)
+      setToast({ type: 'success', cart: false, text: `${product.name} added to the Shortlist of ${project.title || project.projectNo}` })
+      refreshPickable()
+    },
+    [picker, failWith, chooseProject, refreshPickable],
   )
 
   const handleQuantity = useCallback(
@@ -374,13 +523,6 @@ export default function App() {
 
   // Project mode: only the project's published Showcase products, in Cyndi's order inside each category. A product that is on
   // the list but missing from the catalogue answer still gets a card, built from the list entry.
-  const projectItemsById = useMemo(() => {
-    const map = {}
-    ;(projectCtx?.items || []).forEach((it) => {
-      map[it.productId] = it
-    })
-    return map
-  }, [projectCtx])
   const viewCategories = useMemo(() => {
     const cats = data?.categories || []
     if (!projectCtx || projectCtx.status === 'denied') return cats
@@ -397,15 +539,6 @@ export default function App() {
     if (rest.length) out.push({ id: 'project-showcase', name: 'Showcase', products: rest })
     return out
   }, [data, projectCtx])
-  // Lines per product on the project's sheet, to mark the cards.
-  const sheetLinesByProduct = useMemo(() => {
-    const map = {}
-    ;(projectCtx?.sheet?.lines || []).forEach((l) => {
-      map[l.productId] = (map[l.productId] || 0) + 1
-    })
-    return map
-  }, [projectCtx])
-
   // The badge counts distinct lines, not units - a 500-piece line is one line.
   const cartCount = cart.length
   const cartUnits = cart.reduce((n, i) => n + i.quantity, 0)
@@ -518,7 +651,16 @@ export default function App() {
 
   const canOrder = can('order.place')
   const canSeePrice = can('price.view')
-  const canShortlist = canAddToProject
+  // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
+  const pickFor = (product) => {
+    if (!editor) return undefined
+    if (projectNo) {
+      if (projectCtx?.status !== 'ready') return undefined
+      if (confirmed) return { mode: 'disabled', added: (lineMap[product.id] || []).length > 0, disabledText: CONFIRMED_TEXT }
+      return { mode: 'add', added: (lineMap[product.id] || []).length > 0, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
+    }
+    return { mode: 'add', added: false, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
+  }
   const onCart = view === 'cart'
   const onOrder = view === 'order'
   const onOrders = view === 'orders'
@@ -542,12 +684,24 @@ export default function App() {
         }}
         currentView={view}
         canOrder={canOrder}
-      />
-
-      {/* Project mode (?project=): "Adding to project ..." with a way back to the Shortlist tab. Otherwise a browse-only hint (D29). */}
-      {view === 'catalogue' && (projectCtx
-        ? <ProjectBanner mode="project" ctx={projectCtx} projectNo={projectNo} canEdit={can('selection.edit')} onRetry={() => loadProjectCtx(caps)} />
-        : can('shortlist.view') && <ProjectBanner mode="browse" />)}
+      >
+        {/* The current project bar (editors), or a slim project line when a project filter is in use. Rides with the sticky header. */}
+        {view === 'catalogue' && (
+          <ProjectBar
+            editor={editor}
+            ctx={projectCtx}
+            projectNo={projectNo}
+            pickable={pickable}
+            notice={notice}
+            selectedCount={selected.length}
+            canViewShortlist={can('shortlist.view')}
+            onChoose={chooseProject}
+            onMenuOpen={refreshPickable}
+            onOpenTray={() => setTrayOpen(true)}
+            onRetry={() => loadProjectCtx(projectNo, caps)}
+          />
+        )}
+      </ShowcaseNav>
 
       {onOrders ? (
         <OrdersView
@@ -639,6 +793,7 @@ export default function App() {
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
+                        pick={pickFor(product)}
                       />
                     ) : (
                       <ProductCard
@@ -646,11 +801,8 @@ export default function App() {
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
                         onAddToCart={canOrder ? handleAddToCart : undefined}
-                        onAddToProject={canShortlist ? handleAddToProject : undefined}
                         canOrder={canOrder}
-                        canShortlist={canShortlist}
-                        selectedProject={canShortlist ? { id: projectNo, name: projectCtx.title } : undefined}
-                        onSheetLines={sheetLinesByProduct[product.id] || 0}
+                        pick={pickFor(product)}
                         cartQtyFor={cartQtyFor}
                       />
                     )
@@ -710,14 +862,28 @@ export default function App() {
         onNavigate={navigate}
       />
 
-      {shortlistDialog && (
-        <AddToShortlistDialog
-          product={shortlistDialog}
-          item={projectItemsById[shortlistDialog.id]}
-          projectTitle={projectCtx?.title}
-          onSheet={sheetLinesByProduct[shortlistDialog.id] || 0}
-          onClose={() => setShortlistDialog(null)}
-          onAdd={handleConfirmAdd}
+      {picker && <ProjectPickerDialog product={picker} onClose={() => setPicker(null)} onChoose={handlePickerChoose} onAuthLost={handleAuthLost} />}
+      {trayOpen && editor && projectCtx?.status === 'ready' && (
+        <SelectionTray
+          projectNo={projectNo}
+          title={projectCtx.title}
+          products={selected}
+          confirmed={confirmed}
+          busyIds={busyIds}
+          onRemove={requestRemove}
+          onClose={() => setTrayOpen(false)}
+        />
+      )}
+      {confirmRemove && (
+        <ConfirmRemoveDialog
+          name={confirmRemove.name}
+          lines={confirmRemove.lines}
+          onCancel={() => setConfirmRemove(null)}
+          onConfirm={() => {
+            const row = confirmRemove
+            setConfirmRemove(null)
+            doRemove(row)
+          }}
         />
       )}
 

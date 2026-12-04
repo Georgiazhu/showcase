@@ -19,6 +19,7 @@ export default function ShowcaseNav({
   onOpenOrders,
   currentView = 'catalogue',
   canOrder = true,
+  children = null,
 }) {
   const [open, setOpen] = useState(false)
   const [activeId, setActiveId] = useState(categories[0]?.id ?? null)
@@ -148,6 +149,8 @@ export default function ShowcaseNav({
           </ul>
         </div>
       )}
+      {/* The project bar rides with the sticky header so the current project is always in view. */}
+      {children}
     </header>
   )
 }

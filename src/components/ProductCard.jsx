@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AddToCartDialog from './AddToCartDialog.jsx'
 import ColorSwatches from './ColorSwatches.jsx'
+import PickButton from './PickButton.jsx'
 import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 import { productOutOfStock } from '../data/stock.js'
@@ -10,9 +11,9 @@ import { productOutOfStock } from '../data/stock.js'
  * Thumbnail (Add to cart always visible) + name + sku + description + features
  * + Colors + Sizes + tiered pricing table + Price Includes
  */
-// canOrder / canShortlist come from the signed-in role; both default to true so older callers keep working.
-// onSheetLines = how many lines of this product are on the project's Shortlist (project mode only; 0 = none).
-export default function ProductCard({ product, onOpenGallery, onAddToCart, onAddToProject, selectedProject, cartQtyFor, canOrder = true, canShortlist = true, onSheetLines = 0 }) {
+// canOrder comes from the signed-in role and defaults to true so older callers keep working.
+// pick = { mode: 'add'|'disabled', added, busy, disabledText, onToggle } for the project picking button; absent = no button (browse only).
+export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQtyFor, canOrder = true, pick }) {
   // Identify the selected swatch by index: names may be blank, and two
   // swatches can share a name.
   const [activeIndex, setActiveIndex] = useState(null)
@@ -49,11 +50,6 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
                 Out of stock
               </span>
             )}
-            {onSheetLines > 0 && (
-              <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-[#e07a3a] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
-                On shortlist{onSheetLines > 1 ? ` · ${onSheetLines}` : ''}
-              </span>
-            )}
             {gallery.length > 1 && (
               <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
                 {gallery.length} photos
@@ -61,7 +57,7 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
             )}
           </div>
 
-          {(canOrder || canShortlist) && (
+          {(canOrder || pick) && (
           <div className="cart-action pt-2.5">
             <div className="flex flex-col items-center gap-1.5">
               {canOrder && (
@@ -78,23 +74,7 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, onAdd
                 Add to cart
               </button>
               )}
-              {canShortlist && (<>
-              <button
-                type="button"
-                onClick={() => onAddToProject?.(product)}
-                disabled={!selectedProject}
-                title={selectedProject ? `Add to the Shortlist of ${selectedProject.name}` : 'Open this page from a project Shortlist'}
-                className="inline-flex items-center gap-1 rounded-full border border-[#e07a3a] px-3 py-1 text-[10.5px] font-medium text-[#b7410e] transition hover:bg-[#e07a3a] hover:text-white disabled:cursor-not-allowed disabled:border-stone-300 disabled:text-stone-400 disabled:hover:bg-transparent"
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                Add to shortlist
-              </button>
-              <span className="max-w-full truncate text-[10px] text-stone-500" title={selectedProject?.name || ''}>
-                {selectedProject ? `for ${selectedProject.name}` : ''}
-              </span>
-              </>)}
+              {pick && <PickButton pick={pick} />}
             </div>
           </div>
           )}

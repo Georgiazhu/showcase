@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ColorSwatches from './ColorSwatches.jsx'
+import PickButton from './PickButton.jsx'
 import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 
@@ -9,7 +10,7 @@ import { currencySymbol, formatAmount } from '../data/currency.js'
  * Description, features, materials, spec and price-notes are intentionally omitted.
  * Shares ProductImage / ColorSwatches / quantity-table styling with ProductCard.
  */
-export default function CompactProductCard({ product, onOpenGallery }) {
+export default function CompactProductCard({ product, onOpenGallery, pick }) {
   const [activeIndex, setActiveIndex] = useState(null)
 
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
@@ -42,6 +43,11 @@ export default function CompactProductCard({ product, onOpenGallery }) {
               </span>
             )}
           </div>
+          {pick && (
+            <div className="cart-action flex justify-center pt-2.5">
+              <PickButton pick={pick} />
+            </div>
+          )}
         </div>
 
         <div className="quote-details detail_view">

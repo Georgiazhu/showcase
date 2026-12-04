@@ -12,6 +12,8 @@
 import { apiError } from './apiError.js'
 
 const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
+/** Shown when the project's selection sheet is confirmed (bar, disabled buttons, tray, toast). */
+export const CONFIRMED_TEXT = 'Selection confirmed. Reopen it in Shortlist to make changes.'
 const BACK_TO_SHORTLIST = '/portal/dashboard/#shortlist?project='
 
 /** The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server. */
@@ -95,7 +97,7 @@ export function addErrorMessage(e) {
     case 'NO_PUBLISHED_SHOWCASE':
       return { text: 'The Showcase for this project is not published any more. Ask Cyndi.', reload: true }
     case 'NOT_DRAFT':
-      return { text: 'Reopen the Shortlist to add products. A confirmed Shortlist cannot be changed.', reload: true }
+      return { text: CONFIRMED_TEXT, reload: true }
     case 'DUPLICATE_LINE':
       return { text: 'This colour and size is already on the Shortlist. Change its quantity in the Shortlist tab.', reload: true }
     case 'LINE_LIMIT':
