@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import ShowcaseNav from './components/ShowcaseNav.jsx'
 import ShowcaseHeader from './components/ShowcaseHeader.jsx'
 import ProductCard from './components/ProductCard.jsx'
+import CompactProductCard from './components/CompactProductCard.jsx'
 import GalleryModal from './components/GalleryModal.jsx'
 import CartView from './components/CartView.jsx'
 import OrderView from './components/OrderView.jsx'
@@ -649,17 +650,25 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {category.products.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={{ ...product, categoryName: category.name }}
-                      onOpenGallery={openGallery}
-                      onAddToCart={canOrder ? handleAddToCart : undefined}
-                      onAddToProject={canShortlist ? handleAddToProject : undefined}
-                      canOrder={canOrder}
-                      canShortlist={canShortlist}
-                      selectedProject={projects.find((p) => p.id === selectedProject)}
-                      cartQtyFor={cartQtyFor}
-                    />
+                    product.compact ? (
+                      <CompactProductCard
+                        key={product.id}
+                        product={{ ...product, categoryName: category.name }}
+                        onOpenGallery={openGallery}
+                      />
+                    ) : (
+                      <ProductCard
+                        key={product.id}
+                        product={{ ...product, categoryName: category.name }}
+                        onOpenGallery={openGallery}
+                        onAddToCart={canOrder ? handleAddToCart : undefined}
+                        onAddToProject={canShortlist ? handleAddToProject : undefined}
+                        canOrder={canOrder}
+                        canShortlist={canShortlist}
+                        selectedProject={projects.find((p) => p.id === selectedProject)}
+                        cartQtyFor={cartQtyFor}
+                      />
+                    )
                   ))}
                 </div>
               </section>
