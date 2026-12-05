@@ -1,7 +1,7 @@
 /**
  * The Portal's top navigation, as the Showcase page shows it: the same items in the same order for the signed-in role, the same line icons,
  * ink text with a thin ink underline on the current item, and the same user block on the right. The links go to the Portal pages.
- * Visibility follows the Portal (access.js): Catalog for every member, Projects needs shortlist.view, Purchase Orders order.view, Requisitions redemption.manage or
+ * Visibility follows the Portal (access.js): Catalog for every member, Projects needs shortlist.view, Requisitions redemption.manage or
  * delivery.plan, Inventory inventory.view, Team users.manage. The server decides every request anyway.
  */
 const ICONS = {
@@ -24,7 +24,6 @@ export function Icon({ name }) {
 export const PORTAL_ITEMS = [
   { key: 'catalog', label: 'Catalog', href: '/showcase/', icon: 'grid', any: [] },
   { key: 'projects', label: 'Projects', href: '/portal/dashboard/', icon: 'folder', any: ['shortlist.view'] },
-  { key: 'purchase-orders', label: 'Purchase Orders', href: '/portal/dashboard/?view=purchase-orders', icon: 'file', any: ['order.view'] },
   { key: 'requisitions', label: 'Requisitions', href: '/portal/dashboard/?view=requisitions', icon: 'clip', any: ['redemption.manage', 'delivery.plan'] },
   { key: 'inventory', label: 'Inventory', href: '/portal/dashboard/?view=inventory', icon: 'box', any: ['inventory.view'] },
   { key: 'team', label: 'Team', href: '/portal/dashboard/?view=team', icon: 'users', any: ['users.manage'] },
