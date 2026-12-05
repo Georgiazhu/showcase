@@ -4,19 +4,13 @@ import { useState } from 'react'
  * Product image — shows a placeholder when missing so the card never renders blank.
  * Swapping a colour swaps the image (mirrors Kotis .clickable-color-swatch).
  */
-export default function ProductImage({ src, alt, onClick }) {
+export default function ProductImage({ src, alt, onFail }) {
   const [failed, setFailed] = useState(false)
 
   if (!src || failed) {
     return (
       <div
         className="sc-noimg flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400"
-        onClick={onClick}
-        role={onClick ? 'button' : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onKeyDown={(e) => {
-          if (onClick && (e.key === 'Enter' || e.key === ' ')) onClick()
-        }}
       >
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -35,7 +29,7 @@ export default function ProductImage({ src, alt, onClick }) {
       src={src}
       alt={alt}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => { setFailed(true); onFail?.() }}
       className="aspect-[4/5] w-full object-cover transition duration-500 hover:scale-[1.03]"
     />
   )

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import AddToCartDialog from './AddToCartDialog.jsx'
 import ColorSwatches from './ColorSwatches.jsx'
 import PickButton from './PickButton.jsx'
-import ProductImage from './ProductImage.jsx'
+import CardImage from './CardImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 import { productOutOfStock } from '../data/stock.js'
 
@@ -33,18 +33,7 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
         {/* Thumbnail + Add to cart */}
         <div className="quote-thumbnail-container pb-2 text-center">
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
-            <button
-              type="button"
-              onClick={() => onOpenGallery?.(gallery, 0)}
-              className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]"
-              aria-label={`View ${product.name} images`}
-            >
-              <ProductImage
-                src={mainImage}
-                alt={product.name}
-                onClick={() => onOpenGallery?.(gallery, 0)}
-              />
-            </button>
+            <CardImage gallery={gallery} src={mainImage} alt={product.name} label={`View ${product.name} images`} onOpen={onOpenGallery} />
             {outOfStock && (
               <span className="sc-oos pointer-events-none absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#b7410e] shadow-sm">
                 Out of stock

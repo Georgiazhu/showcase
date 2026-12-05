@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import ColorSwatches from './ColorSwatches.jsx'
 import PickButton from './PickButton.jsx'
-import ProductImage from './ProductImage.jsx'
+import CardImage from './CardImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 
 /**
@@ -29,14 +29,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
       <div className="quote-detail-content h-full rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,31,58,0.04)] transition hover:border-stone-300 hover:shadow-[0_10px_28px_rgba(15,31,58,0.08)]">
         <div className="quote-thumbnail-container text-center">
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
-            <button
-              type="button"
-              onClick={() => onOpenGallery?.(gallery, 0)}
-              className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]"
-              aria-label={`View ${product.name} images`}
-            >
-              <ProductImage src={mainImage} alt={product.name} />
-            </button>
+            <CardImage gallery={gallery} src={mainImage} alt={product.name} label={`View ${product.name} images`} onOpen={onOpenGallery} />
             {gallery.length > 1 && (
               <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
                 {gallery.length} photos
