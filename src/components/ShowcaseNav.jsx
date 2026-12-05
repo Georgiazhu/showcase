@@ -19,6 +19,9 @@ export default function ShowcaseNav({
   onOpenOrders,
   currentView = 'catalogue',
   canOrder = true,
+  embed = false,
+  shortlist = null,
+  search = null,
   children = null,
 }) {
   const [open, setOpen] = useState(false)
@@ -55,8 +58,8 @@ export default function ShowcaseNav({
 
   return (
     <header className="sticky top-0 z-50">
-      {/* Row 1 — the same portal header used by the client dashboard. */}
-      <div className="border-b border-[#E7E3DC] bg-white">
+      {/* Row 1 — the same portal header used by the client dashboard (the Portal already shows it around an embedded page). */}
+      {!embed && <div className="border-b border-[#E7E3DC] bg-white">
         <div className="mx-auto flex h-[60px] max-w-[1400px] items-center gap-10 px-8">
           <a href="/portal/dashboard/" className="flex shrink-0 items-center gap-[7px]" aria-label="Cyndi Global portal">
             <img src="/cyndi-logo-mark-v5.png" alt="Cyndi" className="block h-7 w-auto" />
@@ -84,12 +87,12 @@ export default function ShowcaseNav({
             </span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Row 2 — category directory, full width, scrolls sideways.
           Hidden on the cart, order and orders views, which have their own structure. */}
       {currentView === 'catalogue' && (
-      <div className="border-b border-stone-200/80 bg-[#f2efe9]">
+      <div className="sc-catrow border-b border-stone-200/80 bg-[#f2efe9]">
         <nav className="mx-auto max-w-[1400px] px-5 lg:px-10">
           <ul
             ref={railRef}
@@ -103,7 +106,7 @@ export default function ShowcaseNav({
                     href={`#${c.id}`}
                     data-active={active ? 'true' : 'false'}
                     aria-current={active ? 'true' : undefined}
-                    className={`block whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+                    className={`sc-chip block whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
                       active
                         ? 'bg-stone-900 text-white'
                         : 'text-stone-600 hover:bg-stone-200/70 hover:text-stone-900'
@@ -114,6 +117,26 @@ export default function ShowcaseNav({
                 </li>
               )
             })}
+            {search && (
+            <li className="ml-auto shrink-0 pl-4">
+              <input
+                type="search"
+                value={search.value}
+                onChange={(e) => search.onChange(e.target.value)}
+                placeholder="Search products"
+                aria-label="Search products"
+                className="sc-search w-44 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-[12px] text-stone-900 sm:w-56"
+              />
+            </li>
+            )}
+            {shortlist && (
+            <li className={`${search ? '' : 'ml-auto '}flex shrink-0 items-center gap-2 pl-4`}>
+              <button type="button" onClick={shortlist.onOpen}
+                className="sc-shortlist-btn rounded-full bg-[#C4763B] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#A85E2C]">
+                Shortlist ({shortlist.count})
+              </button>
+            </li>
+            )}
             {canOrder && (
             <li className="ml-auto flex shrink-0 items-center gap-2 pl-4">
               <button type="button" onClick={onOpenOrders}

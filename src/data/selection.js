@@ -13,22 +13,54 @@ import { apiError } from './apiError.js'
 
 const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
 /** Shown when the project's selection sheet is confirmed (bar, disabled buttons, tray, toast). */
-export const CONFIRMED_TEXT = 'Selection confirmed. Reopen it in Shortlist to make changes.'
-const BACK_TO_SHORTLIST = '/portal/dashboard/#shortlist?project='
+export const CONFIRMED_TEXT = 'Submitted to Cyndi. Reopen it in the Shortlist step to make changes.'
+const PORTAL_PROJECT = '/portal/dashboard/?project='
 
-/** The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server. */
+/**
+ * The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server.
+ * embed=1 (only together with a valid project) means the page runs inside the Portal's project page: no Portal header, hero or footer.
+ */
 export function readProjectParams(search = '') {
   const p = new URLSearchParams(search)
   const raw = p.get('project') || ''
   const projectNo = PROJECT_NO.test(raw) ? raw : ''
-  return { projectNo, invalid: raw !== '' && !projectNo, returnTo: p.get('return') === 'shortlist' ? 'shortlist' : '' }
+  return { projectNo, invalid: raw !== '' && !projectNo, returnTo: p.get('return') === 'shortlist' ? 'shortlist' : '', embed: !!projectNo && p.get('embed') === '1' }
 }
-
-/** Where "Back to Shortlist" goes: the Shortlist tab of the Portal, with the project preselected. */
+/** The project's Shortlist step in the Portal. */
 export function backToShortlistUrl(projectNo) {
-  return `${BACK_TO_SHORTLIST}${encodeURIComponent(projectNo)}`
+  return `${PORTAL_PROJECT}${encodeURIComponent(projectNo)}&step=shortlist`
 }
-
+/** The project's page in the Portal ("Back to PRJ-..."). */
+export function backToProjectUrl(projectNo) {
+  return `${PORTAL_PROJECT}${encodeURIComponent(projectNo)}`
+}
+/**
+ * The colour, size and quantity set on a product card before "Add to shortlist", as the add operation needs them.
+ * `item` is the project's Showcase entry (colours with ids, sizes). `catalogueColor` is the swatch active on the card (matched by id,
+ * then by name). Whatever was not chosen takes the product's first colour / first size (the same defaults as a plain add); a product
+ * without colours or sizes sends none; no quantity means 1. Returns { colorId?, size?, qty } or { error: 'COLOUR' | 'SIZE' | 'QTY' }.
+ */
+export function variantFromChoice(item, { colorIndex = null, catalogueColor = null, size = '', qty = '' } = {}) {
+  const colors = Array.isArray(item?.colors) ? item.colors.filter((c) => c && typeof c.id === 'string' && c.id) : []
+  const sizes = Array.isArray(item?.sizes) ? item.sizes.filter((s) => typeof s === 'string' && s) : []
+  const out = {}
+  if (colors.length) {
+    let c = null
+    if (colorIndex !== null && colorIndex !== undefined) {
+      c = (catalogueColor?.id && colors.find((x) => x.id === catalogueColor.id)) || (catalogueColor?.name && colors.find((x) => x.name === catalogueColor.name)) || null
+      if (!c) return { error: 'COLOUR' }
+    }
+    out.colorId = (c || colors[0]).id
+  }
+  if (sizes.length) {
+    if (size && !sizes.includes(size)) return { error: 'SIZE' }
+    out.size = size || sizes[0]
+  }
+  const n = qty === '' || qty === null || qty === undefined ? 1 : Number(qty)
+  if (!Number.isInteger(n) || n < 1 || n > 100000) return { error: 'QTY' }
+  out.qty = n
+  return out
+}
 async function readJson(res) {
   return res.json().catch(() => ({}))
 }
@@ -99,7 +131,7 @@ export function addErrorMessage(e) {
     case 'NOT_DRAFT':
       return { text: CONFIRMED_TEXT, reload: true }
     case 'DUPLICATE_LINE':
-      return { text: 'This colour and size is already on the Shortlist. Change its quantity in the Shortlist tab.', reload: true }
+      return { text: 'This colour and size is already on the Shortlist. Change its quantity in the Shortlist step.', reload: true }
     case 'LINE_LIMIT':
       return { text: 'The Shortlist has reached its limit of lines. Remove a line in the Shortlist tab first.', reload: false }
     case 'INVALID_COLOUR':

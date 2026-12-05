@@ -19,7 +19,7 @@ export default function ConfirmRemoveDialog({ name, lines, onCancel, onConfirm }
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button ref={cancelRef} type="button" onClick={onCancel} className="rounded-full border border-stone-300 px-4 py-1.5 text-[12px] font-medium text-stone-700 hover:border-stone-900">Cancel</button>
-          <button type="button" onClick={onConfirm} className="rounded-full bg-[#b7410e] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#8f330b]">Remove</button>
+          <button type="button" onClick={onConfirm} className="sc-danger rounded-full bg-[#b7410e] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#8f330b]">Remove</button>
         </div>
       </div>
     </div>

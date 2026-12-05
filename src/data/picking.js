@@ -111,6 +111,11 @@ export async function addProduct(projectNo, { productId, revision, hidden }) {
   if (isHiddenProduct({ hidden })) throw Object.assign(new Error('This product is not offered'), { code: 'NOT_IN_SHOWCASE', status: 409 })
   return putOps(projectNo, [{ op: 'add', productId, useDefaults: true }], revision)
 }
+/** Sets the quantity of one line (the line keeps its colour, size and note). Answer: { sheet, ... }. */
+export async function setLineQty(projectNo, lineNo, qty, revision) {
+  if (!Number.isInteger(lineNo) || lineNo < 1 || !Number.isInteger(qty) || qty < 1 || qty > 100000) throw Object.assign(new Error('Invalid quantity'), { code: 'INVALID_INPUT', status: 400 })
+  return putOps(projectNo, [{ op: 'update', lineNo, qty }], revision)
+}
 /** Takes every line of one product off the sheet in ONE request. */
 export async function removeProduct(projectNo, lineNos, revision) {
   const nos = (Array.isArray(lineNos) ? lineNos : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, MAX_REMOVE_LINES)

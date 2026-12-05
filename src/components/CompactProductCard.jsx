@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ColorSwatches from './ColorSwatches.jsx'
 import PickButton from './PickButton.jsx'
+import VariantFields from './VariantFields.jsx'
 import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 
@@ -12,11 +13,15 @@ import { currencySymbol, formatAmount } from '../data/currency.js'
  */
 export default function CompactProductCard({ product, onOpenGallery, pick }) {
   const [activeIndex, setActiveIndex] = useState(null)
+  const [size, setSize] = useState('')
+  const [qty, setQty] = useState('')
 
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
   const mainImage = product.colors?.[activeIndex]?.image || product.image || gallery[0]
   const symbol = currencySymbol(product.currency)
   const pricing = product.pricing || []
+  const variant = pick?.mode === 'add' && pick.options && (activeIndex !== null || size || qty !== '') ? { colorIndex: activeIndex, catalogueColor: activeIndex !== null ? product.colors?.[activeIndex] : null, size, qty } : null
+  const resetVariant = () => { setActiveIndex(null); setSize(''); setQty('') }
   // sizeChart may be an array (normal) or a single URL (legacy rows).
   const charts = Array.isArray(product.sizeChart)
     ? product.sizeChart.filter(Boolean)
@@ -45,7 +50,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
           </div>
           {pick && (
             <div className="cart-action flex justify-center pt-2.5">
-              <PickButton pick={pick} />
+              <PickButton pick={pick} variant={variant} onDone={resetVariant} />
             </div>
           )}
         </div>
@@ -75,6 +80,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
             activeIndex={activeIndex}
             onSelect={(c, i) => setActiveIndex(i === activeIndex ? null : i)}
           />
+          <VariantFields pick={pick} colorName={activeIndex !== null ? product.colors?.[activeIndex]?.name : ''} size={size} onSize={setSize} qty={qty} onQty={setQty} />
 
           <div className="quote-details-info">
             <h4 className="mb-1 mt-3 text-[12px] font-bold text-stone-900">Sizes</h4>

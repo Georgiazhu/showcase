@@ -13,14 +13,15 @@ import { addItem, lineKey, loadCart, removeItem, saveCart, updateQuantity } from
 import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.js'
 import ProjectBar from './components/ProjectBar.jsx'
 import ProjectPickerDialog from './components/ProjectPickerDialog.jsx'
-import SelectionTray from './components/SelectionTray.jsx'
+import ShortlistDrawer from './components/ShortlistDrawer.jsx'
 import ConfirmRemoveDialog from './components/ConfirmRemoveDialog.jsx'
 import {
-  CONFIRMED_TEXT, addErrorMessage, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
+  CONFIRMED_TEXT, addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
+  variantFromChoice,
 } from './data/selection.js'
 import {
   addProduct, clearStoredProject, fetchPickable, linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, resolveStoredProject,
-  selectedProducts, storeProject,
+  setLineQty, storeProject,
 } from './data/picking.js'
 
 export default function App() {
@@ -39,7 +40,7 @@ export default function App() {
 
   const [cart, setCart] = useState([])
   // 'catalogue' | 'cart' | 'order' | 'orders'
-  const [view, setView] = useState('catalogue')
+  const [viewState, setView] = useState('catalogue')
   const [order, setOrder] = useState(null)
   const [justPlaced, setJustPlaced] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -52,13 +53,18 @@ export default function App() {
   // page lists only that project's published Showcase; without one it is browse-only and "Add to shortlist" asks for a project.
   const [params] = useState(() => readProjectParams(window.location.search))
   const [projectNo, setProjectNo] = useState(params.projectNo)
+  // Project mode is about the shortlist, not about buying: no cart, no checkout and no orders here (outside a project the page is unchanged).
+  // embed=1: the page runs inside the Portal's project page (its header, hero and footer are left out; its links go to the top window).
+  const embed = params.embed
+  const view = projectNo ? 'catalogue' : viewState
   // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
   const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
   // Projects the bar menu offers (null = not loaded), a one-line notice for the bar, and the open dialogs.
   const [pickable, setPickable] = useState(null)
   const [notice, setNotice] = useState('')
   const [picker, setPicker] = useState(null) // product the project picker is open for
-  const [trayOpen, setTrayOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false) // the Shortlist drawer (the project-mode cart)
+  const [query, setQuery] = useState('') // project mode: filters the cards by name or SKU
   const [confirmRemove, setConfirmRemove] = useState(null) // { productId, name, lineNos, lines }
   const [busyIds, setBusyIds] = useState(() => new Set())
   const projectRef = useRef(params.projectNo) // the project the page is on now; answers for another one are ignored
@@ -256,7 +262,6 @@ export default function App() {
   const sheetStatus = projectCtx?.status === 'ready' ? projectCtx.sheet?.status : null
   const confirmed = sheetStatus === 'confirmed'
   const lineMap = useMemo(() => linesByProduct(projectCtx?.status === 'ready' ? projectCtx.sheet : null), [projectCtx])
-  const selected = useMemo(() => selectedProducts(projectCtx?.status === 'ready' ? projectCtx.sheet : null, projectCtx?.items), [projectCtx])
 
   const failWith = useCallback(
     (e) => {
@@ -295,7 +300,7 @@ export default function App() {
       setProjectNo(no)
       setProjectCtx({ status: 'loading' })
       setNotice('')
-      setTrayOpen(false)
+      setDrawerOpen(false)
       storeProject(user?.email, no)
       try {
         const u = new URL(window.location.href)
@@ -329,19 +334,56 @@ export default function App() {
     [projectCtx, applySheet, failWith, markBusy, refreshPickable],
   )
 
-  const doAdd = useCallback(
-    async (product) => {
+  // variant = { colorIndex, catalogueColor, size, qty } chosen on the card, or null: add the product only (quantities later in the Shortlist).
+  // Resolves true when the add went through.
+  // The drawer's quantity stepper: one update of one line, with the draft's revision. A refusal explains itself and reloads the sheet.
+  const doSetQty = useCallback(
+    async (line, qty) => {
       const no = projectRef.current
       if (!no) return
+      const key = `L${line.lineNo}`
+      markBusy(key, true)
+      try {
+        const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
+        const r = await setLineQty(no, line.lineNo, qty, rev)
+        applySheet(no, r)
+      } catch (e) {
+        setToast({ type: 'error', text: failWith(e).text })
+        loadProjectCtx(no, caps)
+      } finally {
+        markBusy(key, false)
+      }
+    },
+    [projectCtx, applySheet, failWith, markBusy, caps, loadProjectCtx],
+  )
+  const doAdd = useCallback(
+    async (product, variant = null) => {
+      const no = projectRef.current
+      if (!no) return false
+      let choice = null
+      if (variant) {
+        const item = (projectCtx?.items || []).find((it) => it.productId === product.id)
+        choice = variantFromChoice(item, variant)
+        if (choice.error) {
+          const text = choice.error === 'QTY' ? 'The quantity must be a whole number from 1 to 100000.'
+            : choice.error === 'SIZE' ? 'That size is not available for this product on your list.' : 'That colour is not available for this product on your list.'
+          setToast({ type: 'error', text })
+          return false
+        }
+      }
       markBusy(product.id, true)
       try {
         const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
-        const r = await addProduct(no, { productId: product.id, revision: rev, hidden: product.hidden })
+        const r = choice
+          ? await addSelectionLine(no, { revision: rev, productId: product.id, colorId: choice.colorId, size: choice.size, qty: choice.qty, hidden: product.hidden })
+          : await addProduct(no, { productId: product.id, revision: rev, hidden: product.hidden })
         applySheet(no, r)
-        setToast({ type: 'success', cart: false, text: `${product.name} added to the Shortlist`, href: backToShortlistUrl(no), linkLabel: 'Go to Shortlist' })
+        setToast({ type: 'success', cart: false, text: choice ? `${product.name} added to the Shortlist (${choice.qty} pcs)` : `${product.name} added to the Shortlist`, href: backToShortlistUrl(no), linkLabel: 'Go to Shortlist' })
         refreshPickable()
+        return true
       } catch (e) {
         setToast({ type: 'error', text: failWith(e).text })
+        return false
       } finally {
         markBusy(product.id, false)
       }
@@ -357,13 +399,18 @@ export default function App() {
     },
     [doRemove],
   )
+  const removeLine = useCallback(
+    (line) => requestRemove({ productId: line.productId, name: String(line.name || line.sku || 'this line'), lineNos: [line.lineNo], lines: 1, needsConfirm: removalNeedsConfirm([line]) }),
+    [requestRemove],
+  )
   const handleTogglePick = useCallback(
-    (product) => {
+    (product, variant = null) => {
       if (!projectNo) {
         setPicker(product)
-        return
+        return false
       }
-      if (projectCtx?.status !== 'ready' || confirmed) return
+      if (projectCtx?.status !== 'ready' || confirmed) return false
+      if (variant) return doAdd(product, variant)
       const lines = lineMap[product.id] || []
       if (lines.length) {
         requestRemove({
@@ -372,6 +419,7 @@ export default function App() {
       } else {
         doAdd(product)
       }
+      return false
     },
     [projectNo, projectCtx, confirmed, lineMap, requestRemove, doAdd],
   )
@@ -539,6 +587,14 @@ export default function App() {
     if (rest.length) out.push({ id: 'project-showcase', name: 'Showcase', products: rest })
     return out
   }, [data, projectCtx])
+  // Project mode: the search box narrows the cards (name, SKU or category); empty categories drop out.
+  const shownCategories = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!projectNo || !q) return viewCategories
+    return viewCategories
+      .map((c) => ({ ...c, products: (c.products || []).filter((p) => `${p.name || ''} ${p.sku || ''} ${c.name || ''}`.toLowerCase().includes(q)) }))
+      .filter((c) => c.products.length)
+  }, [viewCategories, query, projectNo])
   // The badge counts distinct lines, not units - a 500-piece line is one line.
   const cartCount = cart.length
   const cartUnits = cart.reduce((n, i) => n + i.quantity, 0)
@@ -636,7 +692,7 @@ export default function App() {
   }
 
   const { meta } = data
-  const categories = viewCategories
+  const categories = shownCategories
   const totalProducts = categories.reduce((n, c) => n + (c.products?.length || 0), 0)
 
   // Count distinct images across every product — the hero shows this so the
@@ -649,7 +705,7 @@ export default function App() {
   })
   const imageCount = totalImages.size
 
-  const canOrder = can('order.place')
+  const canOrder = can('order.place') && !projectNo
   const canSeePrice = can('price.view')
   // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
   const pickFor = (product) => {
@@ -657,7 +713,11 @@ export default function App() {
     if (projectNo) {
       if (projectCtx?.status !== 'ready') return undefined
       if (confirmed) return { mode: 'disabled', added: (lineMap[product.id] || []).length > 0, disabledText: CONFIRMED_TEXT }
-      return { mode: 'add', added: (lineMap[product.id] || []).length > 0, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
+      const item = (projectCtx.items || []).find((it) => it.productId === product.id)
+      return {
+        mode: 'add', added: (lineMap[product.id] || []).length > 0, busy: busyIds.has(product.id), onToggle: (variant) => handleTogglePick(product, variant),
+        options: { sizes: Array.isArray(item?.sizes) ? item.sizes.filter((s) => typeof s === 'string') : [] },
+      }
     }
     return { mode: 'add', added: false, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
   }
@@ -666,7 +726,7 @@ export default function App() {
   const onOrders = view === 'orders'
 
   return (
-    <div className="min-h-screen bg-[#faf9f6]">
+    <div className={`min-h-screen bg-[#faf9f6]${projectNo ? ' pm' : ''}${embed ? ' pm-embed' : ''}`}>
       <ShowcaseNav
         categories={categories}
         user={user}
@@ -684,20 +744,22 @@ export default function App() {
         }}
         currentView={view}
         canOrder={canOrder}
+        embed={embed}
+        search={projectNo && projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
+        shortlist={projectNo && projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setDrawerOpen(true) } : null}
       >
         {/* The current project bar (editors), or a slim project line when a project filter is in use. Rides with the sticky header. */}
         {view === 'catalogue' && (
           <ProjectBar
             editor={editor}
+            embed={embed}
             ctx={projectCtx}
             projectNo={projectNo}
             pickable={pickable}
             notice={notice}
-            selectedCount={selected.length}
             canViewShortlist={can('shortlist.view')}
             onChoose={chooseProject}
             onMenuOpen={refreshPickable}
-            onOpenTray={() => setTrayOpen(true)}
             onRetry={() => loadProjectCtx(projectNo, caps)}
           />
         )}
@@ -747,12 +809,12 @@ export default function App() {
         />
       ) : (
         <>
-          <ShowcaseHeader
+          {!embed && <ShowcaseHeader
             meta={meta}
             productCount={totalProducts}
             categoryCount={categories.length}
             imageCount={imageCount}
-          />
+          />}
 
           {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
           {canSeePrice && (
@@ -814,8 +876,8 @@ export default function App() {
         </>
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-stone-200/80 bg-[#eae4d9]">
+      {/* Footer (not inside the Portal's project page) */}
+      {!embed && <footer className="border-t border-stone-200/80 bg-[#eae4d9]">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-5 py-10 text-sm text-stone-500 sm:flex-row sm:items-center sm:justify-between lg:px-10">
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e07a3a] text-xs font-bold text-white">
@@ -852,7 +914,7 @@ export default function App() {
             </a>
           </div>
         </div>
-      </footer>
+      </footer>}
 
       <GalleryModal
         images={gallery.images}
@@ -863,15 +925,18 @@ export default function App() {
       />
 
       {picker && <ProjectPickerDialog product={picker} onClose={() => setPicker(null)} onChoose={handlePickerChoose} onAuthLost={handleAuthLost} />}
-      {trayOpen && editor && projectCtx?.status === 'ready' && (
-        <SelectionTray
+      {drawerOpen && projectNo && projectCtx?.status === 'ready' && (
+        <ShortlistDrawer
           projectNo={projectNo}
           title={projectCtx.title}
-          products={selected}
-          confirmed={confirmed}
-          busyIds={busyIds}
-          onRemove={requestRemove}
-          onClose={() => setTrayOpen(false)}
+          sheet={projectCtx.sheet}
+          editable={editor && !confirmed}
+          reason={confirmed ? CONFIRMED_TEXT : !editor ? 'You can view the Shortlist. Changing it needs edit access from your company admin.' : ''}
+          showPrice={canSeePrice}
+          busy={busyIds}
+          onQty={doSetQty}
+          onRemove={removeLine}
+          onClose={() => setDrawerOpen(false)}
         />
       )}
       {confirmRemove && (
@@ -892,13 +957,13 @@ export default function App() {
         <div className="pointer-events-none fixed bottom-6 left-1/2 z-[120] -translate-x-1/2">
           <div
             role="status"
-            className={`flex items-center gap-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-white shadow-xl ${
+            className={`sc-toast flex items-center gap-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-white shadow-xl ${
               toast.type === 'error' ? 'bg-[#b7410e]' : 'bg-stone-900'
             }`}
           >
             <span>{toast.text}</span>
             {toast.href ? (
-              <a href={toast.href} className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
+              <a href={toast.href} target="_top" className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
                 {toast.linkLabel || 'Open'}
               </a>
             ) : toast.type === 'error' || toast.cart === false ? null : (
