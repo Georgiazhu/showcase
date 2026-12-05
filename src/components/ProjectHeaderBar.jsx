@@ -1,10 +1,10 @@
 import { backToProjectUrl } from '../data/selection.js'
 /**
  * The left part of the one project bar of the Showcase in project mode: "← PRJ-.." (back to the Portal), the project title (truncated), and a small read-only copy of the
- * Portal's stepper (six dots on a line: done green, your turn amber, with Cyndi blue, the rest grey). Nothing here is clickable but the link.
+ * Portal's stepper (six dots on a line: done green, action needed amber, pending Cyndi blue, the rest grey). Nothing here is clickable but the link.
  * steps = [{ key, label, state }] (state: done | current | waiting | locked | unavailable) or null.
  */
-const STATE_TEXT = { done: 'done', current: 'your turn', waiting: 'with Cyndi', locked: 'not open yet', unavailable: 'not available yet' }
+const STATE_TEXT = { done: 'done', current: 'action needed', waiting: 'pending Cyndi', locked: 'not open yet', unavailable: 'not available yet' }
 function reached(steps) {
   let last = -1
   for (let i = 0; i < steps.length; i += 1) {
