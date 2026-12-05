@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ColorSwatches from './ColorSwatches.jsx'
-import PickButton from './PickButton.jsx'
+import AskCyndiButton from './AskCyndiButton.jsx'
 import CardImage from './CardImage.jsx'
 import { TierPills } from './CardParts.jsx'
 
@@ -10,7 +10,8 @@ import { TierPills } from './CardParts.jsx'
  * Description, features, materials, spec and price-notes are intentionally omitted.
  * Shares ProductImage / ColorSwatches / quantity-table styling with ProductCard.
  */
-export default function CompactProductCard({ product, onOpenGallery, pick }) {
+// ask = { onAsk, requested } for "Ask Cyndi to add to a project" (roles that may edit selections); absent = browse only.
+export default function CompactProductCard({ product, onOpenGallery, ask }) {
   const [activeIndex, setActiveIndex] = useState(null)
 
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
@@ -35,9 +36,9 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
               </span>
             )}
           </div>
-          {pick && (
+          {ask && (
             <div className="cart-action flex justify-center pt-2.5">
-              <PickButton pick={pick} />
+              <AskCyndiButton ask={ask} />
             </div>
           )}
         </div>

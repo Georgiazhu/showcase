@@ -156,7 +156,7 @@ body {
 .pm .sc-tierpills li { border-color: #e5e7eb; }
 /* ======== Project mode (a page opened with ?project=, from the Portal's project page) ========
    The same visual system as the Portal: cool neutral canvas, white cards with hairline borders, ink pills, colour only for meaning.
-   Everything is scoped to .pm, so the public /showcase/ browse page (no project) keeps its look. */
+   Everything is scoped to .pm. The app root always carries .pm, so the Catalog (no project) uses the same tokens. */
 .pm {
   --color-stone-50: #f9fafb;
   --color-stone-100: #f1f3f6;

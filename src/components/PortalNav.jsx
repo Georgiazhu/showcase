@@ -1,7 +1,7 @@
 /**
  * The Portal's top navigation, as the Showcase page shows it: the same items in the same order for the signed-in role, the same line icons,
  * ink text with a thin ink underline on the current item, and the same user block on the right. The links go to the Portal pages.
- * Visibility follows the Portal (access.js): Projects needs shortlist.view, Purchase Orders order.view, Requisitions redemption.manage or
+ * Visibility follows the Portal (access.js): Catalog for every member, Projects needs shortlist.view, Purchase Orders order.view, Requisitions redemption.manage or
  * delivery.plan, Inventory inventory.view, Team users.manage. The server decides every request anyway.
  */
 const ICONS = {
@@ -19,8 +19,10 @@ export function Icon({ name }) {
     </svg>
   )
 }
+// ONE list: the Portal page (product-showcase/public/portal/dashboard/index.html and access.js NAV_ITEMS) has the same keys, labels,
+// order and capabilities; tests/portal-nav.test.mjs in the main repo compares both. Catalog first, then the Portal pages.
 export const PORTAL_ITEMS = [
-  { key: 'showcase', label: 'Showcase', href: '/showcase/', icon: 'grid', any: [] },
+  { key: 'catalog', label: 'Catalog', href: '/showcase/', icon: 'grid', any: [] },
   { key: 'projects', label: 'Projects', href: '/portal/dashboard/', icon: 'folder', any: ['shortlist.view'] },
   { key: 'purchase-orders', label: 'Purchase Orders', href: '/portal/dashboard/?view=purchase-orders', icon: 'file', any: ['order.view'] },
   { key: 'requisitions', label: 'Requisitions', href: '/portal/dashboard/?view=requisitions', icon: 'clip', any: ['redemption.manage', 'delivery.plan'] },
@@ -31,7 +33,7 @@ export function visibleItems(caps) {
   const list = Array.isArray(caps) ? caps : []
   return PORTAL_ITEMS.filter((i) => !i.any.length || i.any.some((c) => list.includes(c)))
 }
-export default function PortalNav({ caps, user, onLogout, current = 'showcase' }) {
+export default function PortalNav({ caps, user, onLogout, current = 'catalog' }) {
   const initials = ((user?.displayName || user?.email || 'C').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')) || 'C'
   return (
     <div className="pn-bar border-b bg-white">

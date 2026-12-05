@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import PortalNav from './PortalNav.jsx'
 
 /**
- * Showcase navigation — Cyndi brand header.
+ * Catalog / project Showcase navigation — the Portal nav (PortalNav) plus, on the Catalog, the category directory.
+ * The Catalog is browse-only: no cart button. "Your orders" lists orders placed before (roles with order.place).
  *
  * Layout note: the category directory and the account controls used to share a
  * single row, so a long category name ("Mid-Tier & Premium Zip-Up Jacket") ran
@@ -15,12 +16,9 @@ export default function ShowcaseNav({
   user = null,
   caps = [],
   onLogout,
-  cartCount = 0,
-  cartUnits = 0,
-  onOpenCart,
   onOpenOrders,
   currentView = 'catalogue',
-  canOrder = true,
+  canSeeOrders = false,
   projectMode = false,
   children = null,
 }) {
@@ -58,10 +56,11 @@ export default function ShowcaseNav({
 
   return (
     <header className="sticky top-0 z-50">
-      <PortalNav caps={caps} user={user} onLogout={onLogout} />
+      {/* The Catalog is the current Portal item; a project's Showcase belongs to Projects. */}
+      <PortalNav caps={caps} user={user} onLogout={onLogout} current={projectMode ? 'projects' : 'catalog'} />
 
       {/* Row 2 — category directory, full width, scrolls sideways.
-          Hidden on the cart, order and orders views, which have their own structure. */}
+          Hidden on the order and orders views, which have their own structure. */}
       {currentView === 'catalogue' && !projectMode && (
       <div className="sc-catrow border-b border-stone-200/80 bg-[#f2efe9]">
         <nav className="mx-auto max-w-[1400px] px-5 lg:px-10">
@@ -88,16 +87,11 @@ export default function ShowcaseNav({
                 </li>
               )
             })}
-            {canOrder && (
+            {canSeeOrders && (
             <li className="ml-auto flex shrink-0 items-center gap-2 pl-4">
               <button type="button" onClick={onOpenOrders}
                 className="rounded-full border border-stone-300 px-3 py-1.5 text-[12px] font-medium text-stone-700 hover:border-stone-900">
-                Orders
-              </button>
-              <button type="button" onClick={onOpenCart}
-                title={`${cartUnits} unit${cartUnits === 1 ? '' : 's'} in cart`}
-                className="rounded-full bg-[#C4763B] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#A85E2C]">
-                Cart{cartCount > 0 ? ` (${cartCount})` : ''}
+                Your orders
               </button>
             </li>
             )}

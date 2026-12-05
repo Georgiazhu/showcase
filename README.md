@@ -11,15 +11,13 @@ Live URL: <https://www.cyndiglobal.com/showcase/>
 > separate Showcase registration or second login form. Any valid Portal session can view the
 > showcase, and the server validates the session on every API request.
 
-**Ordering.** The cart lives in `localStorage` until the buyer confirms. "Confirm order" asks for
-contact details (name and email required) and posts only product / colour / size / quantity to
-`POST /api/showcase/orders` on the main site, which checks the session, enforces MOQ, prices every
-line from the product's tier pricing on the server and stores a real `SC-YYYYMMDD-XXXXXX` order in
-the shared `orders` table. The order page and "Previous orders" are loaded from
-`GET /api/showcase/orders`. The "Orders" button in the header lists the orders placed with your own
-account with their status, and "Find an order" looks one up by its `SHOWCASE-` (or legacy `SC-`) number; the
-order page shows a status progress bar (Pending → Processing → Shipped → In transit → Delivered, or
-Cancelled) and a Refresh action that picks up status changes made in the admin Orders module.
+**Catalog and project Showcase.** Without `?project=` this app is the Portal **Catalog**: every product of the
+member's company, browse-only for every role (no cart, no checkout, no shortlist button). Prices and stock follow
+`price.view` / `inventory.view`. Roles with `selection.edit` see "Ask Cyndi to add to a project" on each card
+(`POST /api/client/product-requests`); Cyndi handles the request on the admin project page. With `?project=PRJ-..`
+the app shows that project's curated **Showcase** with the Shortlist drawer (unchanged). Orders placed earlier from the
+old cart stay readable under "Your orders" (`GET /api/showcase/orders`, roles with `order.place`); nothing can be
+ordered here any more. The public website shop is a different app and keeps its own cart.
 
 ---
 

@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ShowcaseNav from './components/ShowcaseNav.jsx'
-import ShowcaseHeader from './components/ShowcaseHeader.jsx'
+import AskCyndiDialog from './components/AskCyndiDialog.jsx'
 import ProjectHero, { CategoryPills, PriceNotice } from './components/ProjectHero.jsx'
 import ProductCard from './components/ProductCard.jsx'
 import CompactProductCard from './components/CompactProductCard.jsx'
 import GalleryModal from './components/GalleryModal.jsx'
-import CartView from './components/CartView.jsx'
 import OrderView from './components/OrderView.jsx'
 import OrdersView from './components/OrdersView.jsx'
 import { fetchShowcase } from './data/loadShowcase.js'
 import { checkSession, logout, portalLoginUrl, redirectToPortalLogin } from './data/session.js'
-import { addItem, lineKey, loadCart, removeItem, saveCart, updateQuantity } from './data/cart.js'
-import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.js'
+import { cancelOrder, fetchOrder, listOrders } from './data/orders.js'
+import { fetchRequestable, requestsFor, sendProductRequest } from './data/requests.js'
 import ProjectBar from './components/ProjectBar.jsx'
-import ProjectPickerDialog from './components/ProjectPickerDialog.jsx'
 import ShortlistDrawer from './components/ShortlistDrawer.jsx'
 import ProductPickDrawer from './components/ProductPickDrawer.jsx'
 import ProjectProductCard from './components/ProjectProductCard.jsx'
@@ -22,8 +20,7 @@ import {
   CONFIRMED_TEXT, addErrorMessage, fetchProjectOverview, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
 } from './data/selection.js'
 import {
-  addProduct, clearStoredProject, fetchPickable, linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, resolveStoredProject,
-  applyOps, setLineQty, storeProject,
+  linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, applyOps, setLineQty, storeProject,
 } from './data/picking.js'
 
 export default function App() {
@@ -40,8 +37,7 @@ export default function App() {
   // Server-side session configuration problem (fail closed; do not redirect in a loop).
   const [serviceError, setServiceError] = useState('')
 
-  const [cart, setCart] = useState([])
-  // 'catalogue' | 'cart' | 'order' | 'orders'
+  // 'catalogue' | 'order' | 'orders'. The Catalog has no cart and no checkout (browse-only); the order pages show orders placed before.
   const [viewState, setView] = useState('catalogue')
   const [order, setOrder] = useState(null)
   const [justPlaced, setJustPlaced] = useState(false)
@@ -50,19 +46,18 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [toast, setToast] = useState('')
 
-  // The current project. It comes from ?project=PRJ-...&return=shortlist (the Portal's Shortlist and project pages), else, for a
-  // role that may edit selections, from the choice remembered in this browser (re-checked against the server). With a project the
-  // page lists only that project's published Showcase; without one it is browse-only and "Add to shortlist" asks for a project.
+  // The current project comes ONLY from ?project=PRJ-...&return=shortlist (the Portal's Shortlist and project pages): then the page
+  // lists that project's published Showcase (project mode). Without it the page is the Catalog: every product of the company, browse-only
+  // for every role (no cart, no shortlist button). The project remembered in this browser only preselects the project of "Ask Cyndi".
   const [params] = useState(() => readProjectParams(window.location.search))
-  const [projectNo, setProjectNo] = useState(params.projectNo)
-  // Project mode is about the shortlist, not about buying: no cart, no checkout and no orders here (outside a project the page is unchanged).
+  const projectNo = params.projectNo
+  // Project mode is about the shortlist: no order pages there.
   const view = projectNo ? 'catalogue' : viewState
   // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
   const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
-  // Projects the bar menu offers (null = not loaded), a one-line notice for the bar, and the open dialogs.
-  const [pickable, setPickable] = useState(null)
-  const [notice, setNotice] = useState('')
-  const [picker, setPicker] = useState(null) // product the project picker is open for
+  // Catalog: the company's open projects and the pending "Ask Cyndi to add to a project" requests (selection.edit only), and the dialog.
+  const [requestable, setRequestable] = useState(null)
+  const [asking, setAsking] = useState(null) // the product the Ask Cyndi dialog is open for
   // The right-hand panel of project mode: null, the Shortlist drawer (the cart of a project), or the add / edit drawer of ONE product.
   // Only one is open at a time.
   const [panel, setPanel] = useState(null) // null | { type: 'shortlist' } | { type: 'add', productId }
@@ -72,7 +67,6 @@ export default function App() {
   const projectRef = useRef(params.projectNo) // the project the page is on now; answers for another one are ignored
 
   // Session expired mid-flow: use the same Portal login page as a fresh visit.
-  // The cart stays in localStorage, so returning after signing in keeps it.
   const handleAuthLost = useCallback(() => {
     redirectToPortalLogin()
   }, [])
@@ -109,15 +103,12 @@ export default function App() {
     }
   }, [handleAuthLost])
 
-  // The projects the bar menu offers. Failures leave the old list; the server decides on every add anyway.
-  const refreshPickable = useCallback(async () => {
+  // Catalog: open projects and pending requests. A failure leaves the old answer; the server decides on every request anyway.
+  const refreshRequestable = useCallback(async () => {
     try {
-      const r = await fetchPickable()
-      setPickable(r.projects)
-      return r.projects
+      setRequestable(await fetchRequestable())
     } catch (e) {
       if (e?.authRequired) handleAuthLost()
-      return null
     }
   }, [handleAuthLost])
 
@@ -176,39 +167,19 @@ export default function App() {
         setAuthState('noaccess')
         return
       }
-      // The current project: ?project= wins; else the remembered one when the server still offers it for picking.
-      let initial = params.projectNo
-      if (editor) {
-        const list = await refreshPickable()
-        if (!initial && !params.invalid) {
-          const stored = readStoredProject(s.user?.email)
-          initial = list ? resolveStoredProject(stored, list) : ''
-          if (stored && !initial && list) {
-            clearStoredProject(s.user?.email)
-            setNotice('Your last project is no longer open for picking. Choose a project to continue.')
-          }
-        }
-        if (initial) storeProject(s.user?.email, initial)
-      }
+      // Project mode only with ?project=; it becomes the project "Ask Cyndi" preselects.
+      const initial = params.projectNo
+      if (editor && initial) storeProject(s.user?.email, initial)
       if (!alive) return
-      if (editor && params.invalid) {
-        setProjectCtx(null)
-        setNotice('That project link is not valid. Choose a project to continue.')
-      }
-      if (initial) {
-        projectRef.current = initial
-        setProjectNo(initial)
-        setProjectCtx({ status: 'loading' })
-      }
       setAuthState('authed')
-      setCart(loadCart())
       await loadContent()
-      await loadProjectCtx(initial, s.capabilities || [])
+      if (initial) await loadProjectCtx(initial, s.capabilities || [])
+      else if (editor) await refreshRequestable()
     })
     return () => {
       alive = false
     }
-  }, [loadContent, loadProjectCtx, refreshPickable, params])
+  }, [loadContent, loadProjectCtx, refreshRequestable, params])
 
   const handleLogout = useCallback(async () => {
     await logout()
@@ -234,32 +205,6 @@ export default function App() {
   const navigate = useCallback((index) => {
     setGallery((g) => ({ ...g, index }))
   }, [])
-
-  // ---- Cart -------------------------------------------------------------
-  const persist = useCallback((items) => {
-    setCart(items)
-    saveCart(items)
-  }, [])
-
-  // Quantity already in the cart for a given variant. The add-to-cart dialog uses
-  // this to cap how many more can be added (stock − already in cart), so an order
-  // can never exceed stock; see AddToCartDialog.
-  const cartQtyFor = useCallback(
-    (productId, colorIndex, size) => {
-      const k = lineKey(productId, colorIndex, size)
-      return cart.find((i) => lineKey(i.productId, i.colorIndex, i.size) === k)?.quantity ?? 0
-    },
-    [cart],
-  )
-
-  const handleAddToCart = useCallback(
-    (item, available = null) => {
-      const res = addItem(cart, item, available)
-      persist(res.items)
-      setToast({ type: 'success', text: `${item.name} added to cart` })
-    },
-    [cart, persist],
-  )
 
   // ---- Picking for the project --------------------------------------------
   const editor = can('selection.edit')
@@ -296,28 +241,6 @@ export default function App() {
     [caps, loadProjectCtx],
   )
 
-  // Switch the page to another project: remembered per user, kept in the address so a refresh stays on it, never a full reload.
-  const chooseProject = useCallback(
-    (no) => {
-      if (!no || no === projectRef.current) return
-      projectRef.current = no
-      setProjectNo(no)
-      setProjectCtx({ status: 'loading' })
-      setNotice('')
-      setPanel(null)
-      storeProject(user?.email, no)
-      try {
-        const u = new URL(window.location.href)
-        u.searchParams.set('project', no)
-        window.history.replaceState(null, '', `${u.pathname}${u.search}${u.hash}`)
-      } catch {
-        /* the address is only a convenience */
-      }
-      loadProjectCtx(no, caps)
-    },
-    [user, caps, loadProjectCtx],
-  )
-
   const doRemove = useCallback(
     async (row) => {
       const no = projectRef.current
@@ -327,15 +250,14 @@ export default function App() {
         const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
         const r = await removeProduct(no, row.lineNos, rev)
         applySheet(no, r)
-        setToast({ type: 'success', cart: false, text: `${row.name} removed from the Shortlist` })
-        refreshPickable()
+        setToast({ type: 'success', text: `${row.name} removed from the Shortlist` })
       } catch (e) {
         setToast({ type: 'error', text: failWith(e).text })
       } finally {
         markBusy(row.productId, false)
       }
     },
-    [projectCtx, applySheet, failWith, markBusy, refreshPickable],
+    [projectCtx, applySheet, failWith, markBusy],
   )
 
   // The Shortlist drawer's quantity stepper: one update of one line, with the draft's revision. A refusal explains itself and reloads the sheet.
@@ -369,7 +291,6 @@ export default function App() {
         const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
         const r = await applyOps(no, ops, rev)
         applySheet(no, r)
-        refreshPickable()
         const lines = Array.isArray(r?.sheet?.lines) ? r.sheet.lines.filter((l) => l.productId === productId) : []
         return { ok: true, pcs: lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) }
       } catch (e) {
@@ -380,7 +301,7 @@ export default function App() {
         markBusy(productId, false)
       }
     },
-    [projectCtx, applySheet, refreshPickable, failWith, markBusy],
+    [projectCtx, applySheet, failWith, markBusy],
   )
   // "Remove" from a card or the tray: a plain default line goes at once, anything with quantities or notes is confirmed first.
   const requestRemove = useCallback(
@@ -394,65 +315,24 @@ export default function App() {
     (line) => requestRemove({ productId: line.productId, name: String(line.name || line.sku || 'this line'), lineNos: [line.lineNo], lines: 1, needsConfirm: removalNeedsConfirm([line]) }),
     [requestRemove],
   )
-  // Outside a project the Add button asks which project to add to (the project picker); inside a project the drawer does everything.
-  const handleTogglePick = useCallback((product) => {
-    setPicker(product)
-    return false
-  }, [])
-  // From the project picker: add to the chosen project, then switch the page to it. Rejects with { text } for the dialog.
-  const handlePickerChoose = useCallback(
-    async (project) => {
-      const product = picker
+  // Catalog: "Ask Cyndi to add to a project". Sent, the product shows "Requested on <date>" and the project's activity has the request.
+  const handleAskSend = useCallback(
+    async ({ projectNo: no, note }) => {
+      const product = asking
       if (!product) return
       try {
-        await addProduct(project.projectNo, { productId: product.id, hidden: product.hidden })
+        await sendProductRequest({ projectNo: no, productId: product.id, note })
       } catch (e) {
-        throw failWith(e)
-      }
-      setPicker(null)
-      chooseProject(project.projectNo)
-      setToast({ type: 'success', cart: false, text: `${product.name} added to the Shortlist of ${project.title || project.projectNo}` })
-      refreshPickable()
-    },
-    [picker, failWith, chooseProject, refreshPickable],
-  )
-
-  const handleQuantity = useCallback(
-    (key, qty) => {
-      persist(updateQuantity(cart, key, qty))
-    },
-    [cart, persist],
-  )
-
-  const handleRemove = useCallback(
-    (key) => {
-      persist(removeItem(cart, key))
-    },
-    [cart, persist],
-  )
-
-  // Places a real order on the server, which prices it. Throws on failure so
-  // CartView can show the message; the cart is only cleared after success.
-  const handleCheckout = useCallback(
-    async (contact) => {
-      let placed
-      try {
-        placed = await placeOrder(contact, cart)
-      } catch (e) {
-        if (e?.authRequired) handleAuthLost(e)
-        // Stock changed: reload the catalogue so the cart and dialog show what is left.
-        else if (e?.code === 'INSUFFICIENT_STOCK') await loadContent()
+        if (e?.authRequired) handleAuthLost()
+        if (e?.code === 'ALREADY_REQUESTED' || e?.code === 'PROJECT_CLOSED') refreshRequestable()
         throw e
       }
-      setOrder(placed)
-      setJustPlaced(true)
-      setRefreshError('')
-      persist([])
-      setView('order')
-      window.scrollTo({ top: 0, behavior: 'instant' })
-      refreshHistory()
+      setAsking(null)
+      const title = requestable?.projects?.find((p) => p.projectNo === no)?.title || no
+      setToast({ type: 'success', text: `Request sent. Cyndi will review ${product.name} for ${title}.` })
+      refreshRequestable()
     },
-    [cart, persist, handleAuthLost, refreshHistory, loadContent],
+    [asking, requestable, handleAuthLost, refreshRequestable],
   )
 
   // Open the detail view with an order that is already loaded (Orders view).
@@ -571,9 +451,6 @@ export default function App() {
       .map((c) => ({ ...c, products: (c.products || []).filter((p) => `${p.name || ''} ${p.sku || ''} ${c.name || ''}`.toLowerCase().includes(q)) }))
       .filter((c) => c.products.length)
   }, [viewCategories, query, projectNo])
-  // The badge counts distinct lines, not units - a 500-piece line is one line.
-  const cartCount = cart.length
-  const cartUnits = cart.reduce((n, i) => n + i.quantity, 0)
 
   // Checking session
   if (authState === 'checking') {
@@ -588,7 +465,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Showcase</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">{projectNo ? 'Showcase' : 'Catalog'}</p>
           <h1 className="mt-3 text-2xl font-semibold text-stone-900">Sign-in service unavailable</h1>
           <p className="mt-2 text-sm text-stone-500">{serviceError}</p>
           <button
@@ -606,8 +483,8 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
         <div className="max-w-md">
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Showcase</p>
-          <h1 className="mt-3 text-2xl font-semibold text-stone-900">No access to this Showcase</h1>
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">{projectNo ? 'Showcase' : 'Catalog'}</p>
+          <h1 className="mt-3 text-2xl font-semibold text-stone-900">No access to the Catalog</h1>
           <p className="mt-2 text-sm text-stone-500">
             This account is not linked to a company, or its access has been turned off. Ask your company administrator
             for an invitation, or contact Cyndi Global.
@@ -627,7 +504,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Showcase</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">{projectNo ? 'Showcase' : 'Catalog'}</p>
           <h1 className="mt-3 text-2xl font-semibold text-stone-900">Portal sign-in required</h1>
           <p className="mt-2 text-sm text-stone-500">Redirecting to Portal sign-in…</p>
           <a
@@ -645,7 +522,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Showcase</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">{projectNo ? 'Showcase' : 'Catalog'}</p>
           <h1 className="mt-3 text-2xl font-semibold text-stone-900">Failed to load</h1>
           <p className="mt-2 text-sm text-stone-500">{loadError}</p>
           <button
@@ -681,7 +558,8 @@ export default function App() {
   })
   const imageCount = totalImages.size
 
-  const canOrder = can('order.place') && !projectNo
+  // Orders placed earlier (before the Catalog became browse-only) stay readable for the roles that placed them. Nothing can be ordered here.
+  const canSeeOrders = can('order.place') && !projectNo
   const canSeePrice = can('price.view')
   // The project cover's tiles: its own numbers, from the project's curated list and the draft sheet.
   const draftLines = Array.isArray(projectCtx?.sheet?.lines) ? projectCtx.sheet.lines : []
@@ -695,61 +573,46 @@ export default function App() {
     projectCtx?.publishedAt ? `Curated by Cyndi ${String(projectCtx.publishedAt).slice(0, 10)}` : '',
   ]
   const summaryRight = draftProducts > 0 ? `Your Shortlist: ${plural(draftProducts, 'product')} · ${draftPcs.toLocaleString('en-US')} pcs` : ''
-  // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
+  // The picking button of a card in project mode (editors add, others read). The Catalog has no picking button.
   const pickFor = (product) => {
-    if (projectNo) {
-      if (projectCtx?.status !== 'ready') return undefined
-      if (!can('shortlist.view')) return undefined
-      const lines = lineMap[product.id] || []
-      return {
-        mode: editor && !confirmed ? 'add' : 'readonly',
-        added: lines.length > 0,
-        pcs: lines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0),
-        onOpen: () => setPanel({ type: 'add', productId: product.id }),
-      }
+    if (!projectNo || projectCtx?.status !== 'ready' || !can('shortlist.view')) return undefined
+    const lines = lineMap[product.id] || []
+    return {
+      mode: editor && !confirmed ? 'add' : 'readonly',
+      added: lines.length > 0,
+      pcs: lines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0),
+      onOpen: () => setPanel({ type: 'add', productId: product.id }),
     }
-    if (!editor) return undefined
-    return { mode: 'add', added: false, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
   }
-  const onCart = view === 'cart'
+  // "Ask Cyndi to add to a project" on a Catalog card: roles that may edit selections (selection.edit) only; nobody else sees it.
+  const askFor = (product) => {
+    if (projectNo || !editor || !requestable || isHiddenProduct(product)) return undefined
+    return { onAsk: () => setAsking(product), requested: requestsFor(product.id, requestable) }
+  }
   const onOrder = view === 'order'
   const onOrders = view === 'orders'
 
   return (
-    <div className={`min-h-screen bg-[#faf9f6]${projectNo ? ' pm' : ''}`}>
+    <div className="pm min-h-screen bg-[#faf9f6]">
       <ShowcaseNav
         categories={categories}
         user={user}
         caps={caps}
         onLogout={handleLogout}
-        cartCount={cartCount}
-        cartUnits={cartUnits}
-        onOpenCart={() => {
-          setView('cart')
-          window.scrollTo({ top: 0, behavior: 'instant' })
-        }}
         onOpenOrders={handleOpenOrders}
-        onOpenCatalogue={() => {
-          setView('catalogue')
-          window.scrollTo({ top: 0, behavior: 'instant' })
-        }}
         currentView={view}
-        canOrder={canOrder}
+        canSeeOrders={canSeeOrders}
         projectMode={!!projectNo}
       >
-        {/* The current project bar (editors), or a slim project line when a project filter is in use. Rides with the sticky header. */}
-        {view === 'catalogue' && (
+        {/* Project mode: the project bar. Rides with the sticky header. The Catalog has no project bar. */}
+        {projectNo && (
           <ProjectBar
             editor={editor}
             backUrl={params.returnUrl}
             ctx={projectCtx}
             projectNo={projectNo}
-            pickable={pickable}
-            notice={notice}
-            search={projectNo && projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
-            shortlist={projectNo && projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setPanel({ type: 'shortlist' }) } : null}
-            onChoose={chooseProject}
-            onMenuOpen={refreshPickable}
+            search={projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
+            shortlist={projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setPanel({ type: 'shortlist' }) } : null}
             onRetry={() => loadProjectCtx(projectNo, caps)}
           />
         )}
@@ -784,19 +647,6 @@ export default function App() {
           }}
           onPrint={() => window.print()}
         />
-      ) : onCart ? (
-        <CartView
-          items={cart}
-          meta={meta}
-          productsById={productsById}
-          onQuantity={handleQuantity}
-          onRemove={handleRemove}
-          onCheckout={handleCheckout}
-          onBack={() => {
-            setView('catalogue')
-            window.scrollTo({ top: 0, behavior: 'instant' })
-          }}
-        />
       ) : (
         <>
           {projectNo && projectCtx?.status === 'ready' ? (
@@ -805,12 +655,7 @@ export default function App() {
               <CategoryPills categories={categories} />
             </>
           ) : (
-            <ShowcaseHeader
-              meta={meta}
-              productCount={totalProducts}
-              categoryCount={categories.length}
-              imageCount={imageCount}
-            />
+            <CatalogHeader productCount={totalProducts} categoryCount={categories.length} editor={editor} invalidLink={params.invalid} />
           )}
 
           {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
@@ -861,17 +706,14 @@ export default function App() {
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
-                        pick={pickFor(product)}
+                        ask={askFor(product)}
                       />
                     ) : (
                       <ProductCard
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
-                        onAddToCart={canOrder ? handleAddToCart : undefined}
-                        canOrder={canOrder}
-                        pick={pickFor(product)}
-                        cartQtyFor={cartQtyFor}
+                        ask={askFor(product)}
                       />
                     )
                   ))}
@@ -904,7 +746,7 @@ export default function App() {
               }}
               className="transition hover:text-stone-900"
             >
-              Showcase
+              {projectNo ? 'Showcase' : 'Catalog'}
             </button>
             <a href="/" className="transition hover:text-stone-900">
               Home
@@ -930,7 +772,16 @@ export default function App() {
         onNavigate={navigate}
       />
 
-      {picker && <ProjectPickerDialog product={picker} onClose={() => setPicker(null)} onChoose={handlePickerChoose} onAuthLost={handleAuthLost} />}
+      {asking && !projectNo && (
+        <AskCyndiDialog
+          product={asking}
+          projects={requestable?.projects || []}
+          remembered={readStoredProject(user?.email)}
+          requested={requestsFor(asking.id, requestable)}
+          onSend={handleAskSend}
+          onClose={() => setAsking(null)}
+        />
+      )}
       {panel?.type === 'shortlist' && projectNo && projectCtx?.status === 'ready' && (
         <ShortlistDrawer
           projectNo={projectNo}
@@ -979,7 +830,7 @@ export default function App() {
         />
       )}
 
-      {/* Added-to-cart toast (success only; stock limits are shown inside the add dialog) */}
+      {/* Toast (results of Shortlist changes and of Ask Cyndi) */}
       {toast && (
         <div className="pointer-events-none fixed bottom-6 left-1/2 z-[120] -translate-x-1/2">
           <div
@@ -993,22 +844,28 @@ export default function App() {
               <a href={toast.href} className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
                 {toast.linkLabel || 'Open'}
               </a>
-            ) : toast.type === 'error' || toast.cart === false ? null : (
-              <button
-                type="button"
-                onClick={() => {
-                  setView('cart')
-                  setToast('')
-                  window.scrollTo({ top: 0, behavior: 'instant' })
-                }}
-                className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2"
-              >
-                View cart
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+// The Catalog's slim header in the Portal style: what the page is and how to get a product into a project.
+function CatalogHeader({ productCount, categoryCount, editor, invalidLink }) {
+  return (
+    <section className="pm-summary" aria-label="Catalog">
+      <div className="pm-summary-in mx-auto max-w-[1400px] px-5 py-3 lg:px-10">
+        <div>
+          <h1 className="text-[18px] font-semibold text-[#111418]">Catalog</h1>
+          <p>
+            {`${productCount} ${productCount === 1 ? 'product' : 'products'} · ${categoryCount} ${categoryCount === 1 ? 'category' : 'categories'} · `}
+            {editor ? 'Browse only. To use a product in a project, ask Cyndi to add it to the project\'s Showcase.' : 'Browse only.'}
+          </p>
+          {invalidLink && <p role="alert" className="text-[#b45309]">That project link is not valid. You are looking at the Catalog.</p>}
+        </div>
+      </div>
+    </section>
   )
 }

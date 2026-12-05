@@ -1,21 +1,15 @@
 /**
- * Picking from the Showcase: the "current project", adding a product to its Shortlist and taking it off again.
+ * Picking in a project's Showcase (project mode): changing the project's draft Shortlist, and the remembered project.
  *
- *   GET /api/client/picking[?productId=]     projects that can be picked for (published list, draft or no sheet);
- *                                            with productId only those whose list holds that product
- *   PUT /api/client/projects/:no/selection   {op:'add', productId, useDefaults:true} adds the product only (first colour and
- *                                            size, quantity 1; colour, size and quantity are set later in the Shortlist);
- *                                            {op:'remove', lineNo} per line takes a product off
- * The remembered project is only a hint kept in localStorage per user; the server checks company, capability, draft sheet,
- * list and hidden products again on every call. Pure helpers here, no DOM.
+ *   PUT /api/client/projects/:no/selection   line operations (add / update / remove) in ONE request with the draft's revision
+ * The remembered project is only a hint kept in localStorage per user (the Catalog's "Ask Cyndi" dialog preselects it); the server
+ * checks company, capability, draft sheet, list and hidden products again on every call. Pure helpers here, no DOM.
  */
 import { apiError } from './apiError.js'
 import { isHiddenProduct } from './selection.js'
 
 const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
 const KEY_PREFIX = 'cyndi.picking.project:'
-export const NOT_IN_ANY_LIST_TEXT = 'This product is not in any of your project lists. Ask Cyndi to add it.'
-export const CHOOSE_PROJECT_TEXT = 'Choose a project to start picking'
 export const MAX_REMOVE_LINES = 50
 
 const storageOf = (storage) => {
@@ -43,6 +37,8 @@ export function readStoredProject(email, storage) {
     return ''
   }
 }
+
+
 /** Remembers the project (a malformed number is never stored). Returns true when stored. */
 export function storeProject(email, projectNo, storage) {
   const key = keyFor(email)
@@ -55,38 +51,10 @@ export function storeProject(email, projectNo, storage) {
     return false
   }
 }
-export function clearStoredProject(email, storage) {
-  const key = keyFor(email)
-  const st = storageOf(storage)
-  if (!key || !st) return
-  try {
-    st.removeItem(key)
-  } catch {
-    /* private mode: nothing to clear */
-  }
-}
-
-/** The stored project when it is still pickable, else ''. `projects` is the answer of fetchPickable. */
-export function resolveStoredProject(stored, projects) {
-  return stored && Array.isArray(projects) && projects.some((p) => p?.projectNo === stored) ? stored : ''
-}
-/** Keeps only the projects whose list holds the product (the picker also asks the server; this is the second filter). */
-export function pickerProjects(projects) {
-  return (Array.isArray(projects) ? projects : []).filter((p) => p && PROJECT_NO.test(String(p.projectNo || '')) && p.sheet?.status !== 'confirmed')
-}
-
 async function readJson(res) {
   return res.json().catch(() => ({}))
 }
 
-/** { projects:[{projectNo,title,sheet:{status,revision},listCount,selectedCount}], truncated } */
-export async function fetchPickable(productId) {
-  const q = productId ? `?productId=${encodeURIComponent(productId)}` : ''
-  const res = await fetch(`/api/client/picking${q}`, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
-  const data = await readJson(res)
-  if (!res.ok) throw apiError(res, data)
-  return { projects: pickerProjects(data.projects), truncated: data.truncated === true }
-}
 
 async function putOps(projectNo, lines, revision) {
   const body = { lines }
@@ -106,11 +74,6 @@ async function putOps(projectNo, lines, revision) {
   return data
 }
 
-/** Adds the product only. Never sends a product that is flagged hidden. Answer: { sheet, ... }. */
-export async function addProduct(projectNo, { productId, revision, hidden }) {
-  if (isHiddenProduct({ hidden })) throw Object.assign(new Error('This product is not offered'), { code: 'NOT_IN_SHOWCASE', status: 409 })
-  return putOps(projectNo, [{ op: 'add', productId, useDefaults: true }], revision)
-}
 /** Sends a list of line operations (add / update / remove) in ONE request with the draft's revision. Answer: { sheet, ... }; throws the apiError. */
 export async function applyOps(projectNo, ops, revision) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw Object.assign(new Error('Invalid changes'), { code: 'INVALID_INPUT', status: 400 })

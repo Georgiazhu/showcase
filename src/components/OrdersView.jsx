@@ -183,7 +183,7 @@ export default function OrdersView({ onShowOrder, onAuthLost, onLoaded, onBack }
 
         {state === 'ready' && orders.length === 0 && (
           <p className="py-8 text-center text-[13px] text-stone-500">
-            No orders yet. Orders you confirm from the cart will appear here.
+            No orders yet.
           </p>
         )}
 

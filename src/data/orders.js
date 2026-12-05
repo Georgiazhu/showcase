@@ -1,8 +1,8 @@
 /**
  * Server-side showcase orders (/api/showcase/orders).
  *
- * Orders are created and priced on the server; the client only sends what was
- * picked (product, colour, size, quantity) plus the contact details.
+ * The Catalog is browse-only, so nothing is ordered from here any more: this module only reads the orders placed
+ * earlier and cancels one before dispatch. The server endpoint itself is unchanged.
  * A 401 (signed out) throws an error with authRequired = true so the app can return to sign-in.
  * A 403 keeps its code: NO_CAPABILITY (this role may not order, err.noCapability), NO_MEMBERSHIP /
  * MEMBER_DISABLED (err.noAccess). Orders are per account: only your own are returned.
@@ -51,20 +51,6 @@ export async function cancelOrder(orderNo) {
   return { order: data.order, alreadyCancelled: !!data.alreadyCancelled, message: data.message || '' }
 }
 
-export async function placeOrder(contact, cart) {
-  const items = cart.map((it) => ({
-    productId: it.productId,
-    colorIndex: it.colorIndex ?? null,
-    size: it.size ?? null,
-    quantity: it.quantity,
-  }))
-  const data = await request('/api/showcase/orders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contact, items }),
-  })
-  return data.order
-}
 
 export async function fetchOrder(orderNo) {
   const data = await request(`/api/showcase/orders?orderNo=${encodeURIComponent(orderNo)}`)
