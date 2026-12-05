@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHOOSE_PROJECT_TEXT } from '../data/picking.js'
+import ProjectHeaderBar from './ProjectHeaderBar.jsx'
 import { CONFIRMED_TEXT, backToProjectUrl, backToShortlistUrl } from '../data/selection.js'
 /**
  * The "current project" bar at the top of the Showcase.
@@ -9,7 +10,7 @@ import { CONFIRMED_TEXT, backToProjectUrl, backToShortlistUrl } from '../data/se
  * Every value is rendered as React text (escaped); links are built from a validated project number.
  */
 export default function ProjectBar({
-  editor, embed = false, ctx, projectNo, pickable, notice, onChoose, onMenuOpen, onRetry, canViewShortlist,
+  editor, ctx, projectNo, backUrl, pickable, notice, onChoose, onMenuOpen, onRetry, canViewShortlist,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const rootRef = useRef(null)
@@ -29,22 +30,19 @@ export default function ProjectBar({
     }
   }, [menuOpen])
 
+  // While the project is not ready (loading, not found, not published...) the way back to the Portal is still there.
+  const waitingBack = projectNo && ctx?.status !== 'ready'
+    ? <a href={backUrl || backToProjectUrl(projectNo)} className="pm-back">← Back to {projectNo}</a>
+    : null
   const shell = (children, tone = 'plain') => (
     <div className={`border-b ${tone === 'warn' ? 'border-[#e8c9b0] bg-[#fdf3ea]' : 'border-stone-200 bg-white'}`} data-project-bar>
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 lg:px-10">{children}</div>
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 lg:px-10">{waitingBack}{children}</div>
     </div>
   )
   const shortlistHref = projectNo ? backToShortlistUrl(projectNo) : '/portal/dashboard/'
-  // On its own page (not embedded) a project page has a clear way back to the project in the Portal.
-  const backLink = projectNo && !embed ? (
-    <a href={backToProjectUrl(projectNo)} className="rounded-full border border-stone-300 px-3 py-1 text-[12px] font-medium text-stone-700 transition hover:border-stone-900 hover:text-stone-900">
-      ← Back to {projectNo}
-    </a>
-  ) : null
-  const shortlistLink = embed ? null : (
+  const shortlistLink = (
     <a
       href={shortlistHref}
-      target="_top"
       className="ml-auto rounded-full border border-stone-300 px-3.5 py-1.5 text-[12px] font-medium text-stone-700 transition hover:border-stone-900 hover:text-stone-900"
     >
       Go to Shortlist
@@ -62,17 +60,14 @@ export default function ProjectBar({
     }
     return shell(
       <>
-        {backLink}
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Project</span>
-        <span className="text-[13px] font-semibold text-stone-900">{ctx.title || projectNo}</span>
-        <span className="text-[11px] text-stone-400">{projectNo}</span>
+        <ProjectHeaderBar projectNo={projectNo} title={ctx.title} steps={ctx.steps} backUrl={backUrl} />
         {canViewShortlist ? shortlistLink : null}
       </>,
     )
   }
 
   const confirmed = ctx?.sheet?.status === 'confirmed'
-  const menu = embed ? null : (
+  const menu = (
     <div className="relative" ref={rootRef}>
       <button
         type="button"
@@ -161,11 +156,13 @@ export default function ProjectBar({
   }
   return shell(
     <>
-      {backLink}
-      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Adding to:</span>
-      <span className="text-[13px] font-semibold text-stone-900">
-        <span className="text-stone-500">{projectNo}</span> {ctx.title || projectNo}
-      </span>
+      <ProjectHeaderBar
+        projectNo={projectNo}
+        title={ctx.title}
+        steps={ctx.steps}
+        backUrl={backUrl}
+        lead={<span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Adding to:</span>}
+      />
       {menu}
       {confirmed ? (
         <span className="rounded-full bg-[#fdf3ea] px-2.5 py-1 text-[11px] font-medium text-[#b7410e]" role="status">{CONFIRMED_TEXT}</span>

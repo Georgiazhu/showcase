@@ -16,15 +16,26 @@ const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
 export const CONFIRMED_TEXT = 'Submitted to Cyndi. Reopen it in the Shortlist step to make changes.'
 const PORTAL_PROJECT = '/portal/dashboard/?project='
 
+const RETURN_RE = /^\/portal\/dashboard\/\?project=(PRJ-\d{2}-\d{3,})(?:&step=(?:brief|showcase|shortlist|mockups|order|invoice))?$/
 /**
  * The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server.
- * embed=1 (only together with a valid project) means the page runs inside the Portal's project page: no Portal header, hero or footer.
+ * return= is where "Back to PRJ-.." goes: a Portal project page path for THIS project (/portal/dashboard/?project=PRJ-..[&step=..]), or the
+ * old value "shortlist" (the project's Shortlist step). Anything else is dropped (no open redirect): returnUrl is '' then.
  */
 export function readProjectParams(search = '') {
   const p = new URLSearchParams(search)
   const raw = p.get('project') || ''
   const projectNo = PROJECT_NO.test(raw) ? raw : ''
-  return { projectNo, invalid: raw !== '' && !projectNo, returnTo: p.get('return') === 'shortlist' ? 'shortlist' : '', embed: !!projectNo && p.get('embed') === '1' }
+  const ret = p.get('return') || ''
+  let returnUrl = ''
+  if (projectNo) {
+    if (ret === 'shortlist') returnUrl = `${PORTAL_PROJECT}${encodeURIComponent(projectNo)}&step=shortlist`
+    else {
+      const m = RETURN_RE.exec(ret)
+      if (m && m[1] === projectNo) returnUrl = ret
+    }
+  }
+  return { projectNo, invalid: raw !== '' && !projectNo, returnTo: ret === 'shortlist' ? 'shortlist' : '', returnUrl }
 }
 /** The project's Shortlist step in the Portal. */
 export function backToShortlistUrl(projectNo) {
@@ -85,6 +96,19 @@ export async function fetchProjectShowcase(projectNo) {
   return Array.isArray(data?.items) ? { ...data, items: data.items.filter((it) => !isHiddenProduct(it)) } : data
 }
 
+/** The project's steps for the header bar: { title, steps:[{ key, label, state }] } or null (the bar then shows no stepper). */
+export async function fetchProjectOverview(projectNo) {
+  try {
+    const data = await getJson(`/api/client/projects/${encodeURIComponent(projectNo)}`)
+    const steps = Array.isArray(data?.project?.steps)
+      ? data.project.steps.filter((x) => x && typeof x.key === 'string').map((x) => ({ key: x.key, label: String(x.label || x.key), state: String(x.state || '') }))
+      : []
+    return steps.length ? { title: String(data.project.title || ''), steps } : null
+  } catch (e) {
+    if (e?.authRequired) throw e
+    return null
+  }
+}
 /** The project's selection sheet with its lines, or null. */
 export async function fetchSheet(projectNo) {
   const data = await getJson(`/api/client/shortlist?projectNo=${encodeURIComponent(projectNo)}`)

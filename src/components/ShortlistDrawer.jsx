@@ -53,7 +53,7 @@ export function sheetTotals(sheet, showPrice) {
   }
   return { products: products.size, pcs, est }
 }
-export default function ShortlistDrawer({ projectNo, title, sheet, editable, reason, showPrice, busy, onQty, onRemove, onClose }) {
+export default function ShortlistDrawer({ projectNo, title, sheet, editable, canSubmit, reason, showPrice, busy, onQty, onRemove, onClose }) {
   const closeRef = useRef(null)
   const boxRef = useRef(null)
   useEffect(() => {
@@ -143,10 +143,10 @@ export default function ShortlistDrawer({ projectNo, title, sheet, editable, rea
           <p className="sc-totals mb-3 text-[13px] font-semibold text-stone-900" role="status">
             {t.products} {t.products === 1 ? 'product' : 'products'} · {t.pcs} pcs{t.est !== null ? ` · est. ${formatMoney(t.est)}` : ''}
           </p>
-          <a href={backToShortlistUrl(projectNo)} target="_top" className="sc-primary block rounded-full bg-[#e07a3a] px-4 py-2.5 text-center text-[13px] font-medium text-white transition hover:bg-[#b7410e]">
+          <a href={backToShortlistUrl(projectNo)}className="sc-primary block rounded-full bg-[#e07a3a] px-4 py-2.5 text-center text-[13px] font-medium text-white transition hover:bg-[#b7410e]">
             Review &amp; submit
           </a>
-          {editable && <p className="mt-2 text-center text-[11px] text-stone-500">Only your company admin submits the Shortlist to Cyndi.</p>}
+          {editable && !canSubmit && <p className="mt-2 text-center text-[11px] text-stone-500">Only your company admin submits the Shortlist to Cyndi.</p>}
         </div>
       </aside>
     </div>

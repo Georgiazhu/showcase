@@ -19,7 +19,6 @@ export default function ShowcaseNav({
   onOpenOrders,
   currentView = 'catalogue',
   canOrder = true,
-  embed = false,
   shortlist = null,
   search = null,
   children = null,
@@ -58,8 +57,8 @@ export default function ShowcaseNav({
 
   return (
     <header className="sticky top-0 z-50">
-      {/* Row 1 — the same portal header used by the client dashboard (the Portal already shows it around an embedded page). */}
-      {!embed && <div className="border-b border-[#E7E3DC] bg-white">
+      {/* Row 1 — the same portal header used by the client dashboard. */}
+      <div className="border-b border-[#E7E3DC] bg-white">
         <div className="mx-auto flex h-[60px] max-w-[1400px] items-center gap-10 px-8">
           <a href="/portal/dashboard/" className="flex shrink-0 items-center gap-[7px]" aria-label="Cyndi Global portal">
             <img src="/cyndi-logo-mark-v5.png" alt="Cyndi" className="block h-7 w-auto" />
@@ -87,7 +86,7 @@ export default function ShowcaseNav({
             </span>
           </div>
         </div>
-      </div>}
+      </div>
 
       {/* Row 2 — category directory, full width, scrolls sideways.
           Hidden on the cart, order and orders views, which have their own structure. */}

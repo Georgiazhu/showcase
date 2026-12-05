@@ -16,7 +16,7 @@ import ProjectPickerDialog from './components/ProjectPickerDialog.jsx'
 import ShortlistDrawer from './components/ShortlistDrawer.jsx'
 import ConfirmRemoveDialog from './components/ConfirmRemoveDialog.jsx'
 import {
-  CONFIRMED_TEXT, addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
+  CONFIRMED_TEXT, addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectOverview, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
   variantFromChoice,
 } from './data/selection.js'
 import {
@@ -54,8 +54,6 @@ export default function App() {
   const [params] = useState(() => readProjectParams(window.location.search))
   const [projectNo, setProjectNo] = useState(params.projectNo)
   // Project mode is about the shortlist, not about buying: no cart, no checkout and no orders here (outside a project the page is unchanged).
-  // embed=1: the page runs inside the Portal's project page (its header, hero and footer are left out; its links go to the top window).
-  const embed = params.embed
   const view = projectNo ? 'catalogue' : viewState
   // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
   const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
@@ -87,13 +85,15 @@ export default function App() {
     try {
       const sc = await fetchProjectShowcase(no)
       let sheet = sc.sheet && typeof sc.sheet === 'object' ? { ...sc.sheet } : null
+      // The header bar's mini stepper; the page works without it.
+      const overview = await fetchProjectOverview(no)
       try {
         sheet = (await fetchSheet(no)) || sheet
       } catch (e) {
         if (e?.authRequired) throw e // any other failure: the status and revision from the Showcase answer are enough
       }
       apply({
-        status: 'ready', projectNo: no, title: String(sc.project?.title || no), items: Array.isArray(sc.items) ? sc.items : [], sheet,
+        status: 'ready', projectNo: no, title: String(sc.project?.title || no), items: Array.isArray(sc.items) ? sc.items : [], sheet, steps: overview?.steps || null,
       })
     } catch (e) {
       if (e?.authRequired) handleAuthLost()
@@ -726,7 +726,7 @@ export default function App() {
   const onOrders = view === 'orders'
 
   return (
-    <div className={`min-h-screen bg-[#faf9f6]${projectNo ? ' pm' : ''}${embed ? ' pm-embed' : ''}`}>
+    <div className={`min-h-screen bg-[#faf9f6]${projectNo ? ' pm' : ''}`}>
       <ShowcaseNav
         categories={categories}
         user={user}
@@ -744,7 +744,6 @@ export default function App() {
         }}
         currentView={view}
         canOrder={canOrder}
-        embed={embed}
         search={projectNo && projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
         shortlist={projectNo && projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setDrawerOpen(true) } : null}
       >
@@ -752,7 +751,7 @@ export default function App() {
         {view === 'catalogue' && (
           <ProjectBar
             editor={editor}
-            embed={embed}
+            backUrl={params.returnUrl}
             ctx={projectCtx}
             projectNo={projectNo}
             pickable={pickable}
@@ -809,12 +808,12 @@ export default function App() {
         />
       ) : (
         <>
-          {!embed && <ShowcaseHeader
+          <ShowcaseHeader
             meta={meta}
             productCount={totalProducts}
             categoryCount={categories.length}
             imageCount={imageCount}
-          />}
+          />
 
           {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
           {canSeePrice && (
@@ -877,7 +876,7 @@ export default function App() {
       )}
 
       {/* Footer (not inside the Portal's project page) */}
-      {!embed && <footer className="border-t border-stone-200/80 bg-[#eae4d9]">
+      <footer className="border-t border-stone-200/80 bg-[#eae4d9]">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-5 py-10 text-sm text-stone-500 sm:flex-row sm:items-center sm:justify-between lg:px-10">
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e07a3a] text-xs font-bold text-white">
@@ -914,7 +913,7 @@ export default function App() {
             </a>
           </div>
         </div>
-      </footer>}
+      </footer>
 
       <GalleryModal
         images={gallery.images}
@@ -931,6 +930,7 @@ export default function App() {
           title={projectCtx.title}
           sheet={projectCtx.sheet}
           editable={editor && !confirmed}
+          canSubmit={can('selection.confirm')}
           reason={confirmed ? CONFIRMED_TEXT : !editor ? 'You can view the Shortlist. Changing it needs edit access from your company admin.' : ''}
           showPrice={canSeePrice}
           busy={busyIds}
@@ -963,7 +963,7 @@ export default function App() {
           >
             <span>{toast.text}</span>
             {toast.href ? (
-              <a href={toast.href} target="_top" className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
+              <a href={toast.href} className="pointer-events-auto shrink-0 text-[#f0b48a] underline underline-offset-2">
                 {toast.linkLabel || 'Open'}
               </a>
             ) : toast.type === 'error' || toast.cart === false ? null : (
