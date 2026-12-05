@@ -723,16 +723,25 @@ export default function App() {
   ]
   // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
   const pickFor = (product) => {
-    if (!editor) return undefined
     if (projectNo) {
       if (projectCtx?.status !== 'ready') return undefined
-      if (confirmed) return { mode: 'disabled', added: (lineMap[product.id] || []).length > 0, disabledText: CONFIRMED_TEXT }
+      const lines = lineMap[product.id] || []
+      const base = {
+        added: lines.length > 0,
+        pcs: lines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0),
+        onOpenShortlist: () => { setDetailProduct(null); setDrawerOpen(true) },
+      }
+      // Viewers see where the product stands and why they cannot change it (no buttons).
+      if (!editor) return can('shortlist.view') ? { ...base, mode: 'readonly', disabledText: 'You can view the Shortlist. Changing it needs edit access from your company admin.' } : undefined
+      if (confirmed) return { ...base, mode: 'disabled', disabledText: CONFIRMED_TEXT }
       const item = (projectCtx.items || []).find((it) => it.productId === product.id)
       return {
-        mode: 'add', added: (lineMap[product.id] || []).length > 0, busy: busyIds.has(product.id), onToggle: (variant) => handleTogglePick(product, variant),
+        ...base, mode: 'add', busy: busyIds.has(product.id), onToggle: (variant) => handleTogglePick(product, variant),
+        onRemove: () => requestRemove({ productId: product.id, name: product.name, lineNos: lines.map((l) => l.lineNo), lines: lines.length, needsConfirm: removalNeedsConfirm(lines) }),
         options: { sizes: Array.isArray(item?.sizes) ? item.sizes.filter((s) => typeof s === 'string') : [] },
       }
     }
+    if (!editor) return undefined
     return { mode: 'add', added: false, busy: busyIds.has(product.id), onToggle: () => handleTogglePick(product) }
   }
   const onCart = view === 'cart'
