@@ -1,9 +1,11 @@
 /**
  * The Portal's top navigation, as the Showcase page shows it: the same items in the same order for the signed-in role, the same line icons,
- * ink text with a thin ink underline on the current item, and the same user block on the right. The links go to the Portal pages.
+ * ink text with a thin ink underline on the current item, and the same user menu on the right (avatar, name, e-mail; Order history, Logout). The links go to the Portal pages.
  * Visibility follows the Portal (access.js): Catalog for every member, Projects needs shortlist.view, Requisitions redemption.manage or
  * delivery.plan, Inventory inventory.view, Team users.manage. The server decides every request anyway.
  */
+import { useEffect, useRef, useState } from 'react'
+
 const ICONS = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -28,12 +30,30 @@ export const PORTAL_ITEMS = [
   { key: 'inventory', label: 'Inventory', href: '/portal/dashboard/?view=inventory', icon: 'box', any: ['inventory.view'] },
   { key: 'team', label: 'Team', href: '/portal/dashboard/?view=team', icon: 'users', any: ['users.manage'] },
 ]
+// The user menu's entries (the Portal has the same list in access.js MENU_ITEMS). Logout is always there; Order history needs order.view.
+export const MENU_ITEMS = [
+  { key: 'order-history', label: 'Order history', href: '/portal/dashboard/?view=order-history', any: ['order.view'] },
+]
+export function visibleMenuItems(caps) {
+  const list = Array.isArray(caps) ? caps : []
+  return MENU_ITEMS.filter((i) => !i.any.length || i.any.some((c) => list.includes(c)))
+}
 export function visibleItems(caps) {
   const list = Array.isArray(caps) ? caps : []
   return PORTAL_ITEMS.filter((i) => !i.any.length || i.any.some((c) => list.includes(c)))
 }
 export default function PortalNav({ caps, user, onLogout, current = 'catalog' }) {
   const initials = ((user?.displayName || user?.email || 'C').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')) || 'C'
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
+  }, [open])
   return (
     <div className="pn-bar border-b bg-white">
       <div className="mx-auto flex h-[60px] max-w-[1400px] items-center gap-10 px-8">
@@ -49,13 +69,23 @@ export default function PortalNav({ caps, user, onLogout, current = 'catalog' })
             </a>
           ))}
         </nav>
-        <div className="pn-user ml-auto flex shrink-0 items-center gap-2">
-          <span className="pn-avatar">{initials}</span>
-          <span className="pn-meta">
-            {user?.displayName || user?.username || 'Client'}
-            <small>{user?.email || ''}</small>
-            <button type="button" onClick={() => onLogout?.()}>Logout</button>
-          </span>
+        <div className="pn-user relative ml-auto flex shrink-0 items-center" ref={box}>
+          <button type="button" className="pn-user-btn" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen((o) => !o)}>
+            <span className="pn-avatar">{initials}</span>
+            <span className="pn-meta">
+              {user?.displayName || user?.username || 'Client'}
+              <small>{user?.email || ''}</small>
+            </span>
+            <span className="pn-caret" aria-hidden="true" />
+          </button>
+          {open && (
+            <div className="pn-menu" role="menu" aria-label="Account">
+              {visibleMenuItems(caps).map((i) => (
+                <a key={i.key} role="menuitem" href={i.href} data-menu={i.key}>{i.label}</a>
+              ))}
+              <button type="button" role="menuitem" onClick={() => { setOpen(false); onLogout?.() }}>Logout</button>
+            </div>
+          )}
         </div>
       </div>
     </div>
