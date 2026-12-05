@@ -41,7 +41,17 @@ export default function ProjectBar({
     if (status !== 'ready') {
       if (status === 'notfound') return shell(<span className="text-[12px] font-medium text-[#b7410e]" role="alert">This project was not found.</span>, 'warn')
       if (status === 'unpublished') return shell(<span className="text-[12px] text-stone-600" role="status">The Showcase for project {projectNo} is not published yet.</span>)
-      return null
+      if (status === 'denied') return shell(<span className="text-[12px] font-medium text-[#b7410e]" role="alert">This account cannot open the project Showcase.</span>, 'warn')
+      if (status === 'error') {
+        return shell(
+          <>
+            <span className="text-[12px] font-medium text-[#b7410e]" role="alert">Could not load this project. Nothing was changed.</span>
+            {onRetry ? <button type="button" onClick={onRetry} className="rounded-full border border-[#e07a3a] px-3 py-1 text-[12px] font-medium text-[#b7410e] transition hover:bg-[#e07a3a] hover:text-white">Retry</button> : null}
+          </>,
+          'warn',
+        )
+      }
+      return shell(<span className="text-[12px] text-stone-500" role="status">Loading project {projectNo}…</span>)
     }
     return shell(
       <>

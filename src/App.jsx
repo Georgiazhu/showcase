@@ -16,6 +16,8 @@ import ShortlistDrawer from './components/ShortlistDrawer.jsx'
 import ProductPickDrawer from './components/ProductPickDrawer.jsx'
 import ProjectProductCard from './components/ProjectProductCard.jsx'
 import ConfirmRemoveDialog from './components/ConfirmRemoveDialog.jsx'
+import { BarPlaceholder, GridSkeleton, NavPlaceholder, ProjectNotice } from './components/ProjectShell.jsx'
+import { pageMode } from './data/pageMode.js'
 import {
   CONFIRMED_TEXT, addErrorMessage, fetchProjectOverview, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
 } from './data/selection.js'
@@ -246,9 +248,11 @@ export default function App() {
       if (editor && initial) storeProject(s.user?.email, initial)
       if (!alive) return
       setAuthState('authed')
-      await loadContent()
+      // The product list and the project load side by side: the page shows its shell until both are there.
+      const content = loadContent()
       if (initial) await loadProjectCtx(initial, s.capabilities || [])
       else if (editor) await refreshRequestable()
+      await content
     })
     return () => {
       alive = false
@@ -503,7 +507,7 @@ export default function App() {
   // the list but missing from the catalogue answer still gets a card, built from the list entry.
   const viewCategories = useMemo(() => {
     const cats = data?.categories || []
-    if (!projectCtx || projectCtx.status === 'denied') return cats
+    if (!projectCtx) return cats
     if (projectCtx.status !== 'ready') return []
     const order = new Map((projectCtx.items || []).filter((it) => !isHiddenProduct(it)).map((it, i) => [it.productId, i]))
     const seen = new Set()
@@ -526,15 +530,20 @@ export default function App() {
       .filter((c) => c.products.length)
   }, [viewCategories, query, projectNo])
 
-  // Checking session
+  // The page mode comes from the URL on the very first render: a project link is a project page (shell, skeleton) from the first paint,
+  // never the Catalog layout or an empty list. The Catalog shows a skeleton until its products have loaded.
+  const mode = pageMode(projectNo, projectCtx, !!data)
+  // Checking session: no account facts yet, so the Portal bar is a placeholder and the real nav waits for the session.
   if (authState === 'checking') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf9f6]">
-        <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Loading…</p>
+      <div className="pm min-h-screen bg-[#faf9f6]" data-page-mode={mode}>
+        {/* Loading… (no account menu or Portal items until the session answer) */}
+        <NavPlaceholder />
+        {projectNo ? <BarPlaceholder projectNo={projectNo} backUrl={params.returnUrl} /> : null}
+        <GridSkeleton label={projectNo ? `Loading project ${projectNo}…` : 'Loading the Catalog…'} />
       </div>
     )
   }
-
   if (authState === 'error') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
@@ -612,12 +621,14 @@ export default function App() {
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf9f6]">
-        <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Loading…</p>
+      <div className="pm min-h-screen bg-[#faf9f6]" data-page-mode={mode}>
+        <ShowcaseNav categories={[]} user={user} caps={caps} onLogout={handleLogout} onOpenOrders={handleOpenOrders} currentView="catalogue" canSeeOrders={false} projectMode={!!projectNo}>
+          {projectNo && <ProjectBar editor={editor} backUrl={params.returnUrl} ctx={projectCtx} projectNo={projectNo} onRetry={() => loadProjectCtx(projectNo, caps)} />}
+        </ShowcaseNav>
+        <GridSkeleton label={projectNo ? `Loading project ${projectNo}…` : 'Loading the Catalog…'} />
       </div>
     )
   }
-
   const { meta } = data
   const categories = shownCategories
   const totalProducts = categories.reduce((n, c) => n + (c.products?.length || 0), 0)
@@ -723,20 +734,26 @@ export default function App() {
         />
       ) : (
         <>
-          {projectNo && projectCtx?.status === 'ready' ? (
+          {mode === 'project' && (
             <>
               <ProjectHero left={summaryLeft} right={summaryRight} />
               <CategoryPills categories={categories} />
             </>
-          ) : (
+          )}
+          {mode === 'catalog' && (
             <CatalogHeader productCount={totalProducts} categoryCount={categories.length} editor={editor} invalidLink={params.invalid} />
           )}
 
           {/* Project-mode only: the short price note stays near the project hero. The full catalog disclaimer is at the bottom. */}
           {projectNo && projectCtx?.status === 'ready' && canSeePrice && <PriceNotice />}
-          {/* Products — Kotis .showcase-products-wrapper */}
+          {mode === 'project-loading' && <GridSkeleton label={`Loading project ${projectNo}…`} />}
+          {mode === 'project-notice' && (
+            <ProjectNotice status={projectCtx?.status} projectNo={projectNo} backUrl={params.returnUrl} onRetry={() => loadProjectCtx(projectNo, caps)} />
+          )}
+          {/* Products — Kotis .showcase-products-wrapper (only when the list is there) */}
+          {(mode === 'project' || mode === 'catalog') && (
           <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
-            {projectCtx?.status === 'ready' && !categories.length && (
+            {mode === 'project' && !categories.length && (
               <p className="pt-14 text-center text-sm text-stone-500">Cyndi has not added products to this Showcase yet.</p>
             )}
             {categories.map((category) => (
@@ -777,15 +794,17 @@ export default function App() {
               </section>
             ))}
           </div>
+          )}
 
           {/* Full pricing / workflow disclaimer — catalog only, below every product */}
-          {canSeePrice && !(projectNo && projectCtx?.status === 'ready') && (
+          {canSeePrice && mode === 'catalog' && (
             <CatalogNotes text={meta?.disclaimer} />
           )}
         </>
       )}
 
-      {/* Footer (not inside the Portal's project page) */}
+      {/* Footer (not inside the Portal's project page); hidden while the project loads or shows a message */}
+      {(mode === 'project' || mode === 'catalog') && (
       <footer className="border-t border-stone-200/80 bg-[#eae4d9]">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-5 py-10 text-sm text-stone-500 sm:flex-row sm:items-center sm:justify-between lg:px-10">
           <div className="flex items-center gap-3">
@@ -824,6 +843,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      )}
 
       <GalleryModal
         images={gallery.images}
