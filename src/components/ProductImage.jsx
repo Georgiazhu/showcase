@@ -1,16 +1,16 @@
 import { useState } from 'react'
+
 /**
  * Product image — shows a placeholder when missing so the card never renders blank.
  * Swapping a colour swaps the image (mirrors Kotis .clickable-color-swatch).
- * fit="contain" (the product detail view): a fixed height, the whole picture visible, same height for the placeholder.
  */
-export default function ProductImage({ src, alt, onClick, fit = 'cover' }) {
+export default function ProductImage({ src, alt, onClick }) {
   const [failed, setFailed] = useState(false)
-  const detail = fit === 'contain'
+
   if (!src || failed) {
     return (
       <div
-        className={`sc-noimg flex ${detail ? 'h-[min(46vh,420px)]' : 'aspect-[4/5]'} w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400`}
+        className="sc-noimg flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400"
         onClick={onClick}
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
@@ -23,17 +23,20 @@ export default function ProductImage({ src, alt, onClick, fit = 'cover' }) {
           <circle cx="8.5" cy="8.5" r="1.5" />
           <path d="m21 15-5-5L5 21" />
         </svg>
-        <span className="px-3 text-center text-[11px] leading-tight">Image pending</span>
+        <span className="px-3 text-center text-[11px] leading-tight">
+          Image pending
+        </span>
       </div>
     )
   }
+
   return (
     <img
       src={src}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={detail ? 'h-[min(46vh,420px)] w-full bg-white object-contain' : 'aspect-[4/5] w-full object-cover transition duration-500 hover:scale-[1.03]'}
+      className="aspect-[4/5] w-full object-cover transition duration-500 hover:scale-[1.03]"
     />
   )
 }

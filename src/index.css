@@ -138,14 +138,6 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #a8a29e;
 }
-/* Shortlist action wording (card and detail): public-page look first, project mode (.pm) overrides below */
-.pick-add { border-color: #e07a3a; color: #b7410e; background-color: #fff; }
-.pick-add:hover:not(:disabled) { background-color: #e07a3a; color: #fff; }
-.pick-secondary { border-color: #d6d3d1; color: #44403c; background-color: #fff; }
-.pick-secondary:hover:not(:disabled) { border-color: #1c1917; color: #1c1917; }
-.sc-state { font-size: 12px; font-weight: 600; color: #15803d; }
-.sc-link { background: none; border: 0; padding: 0; font-size: 12px; color: #44403c; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.sc-name-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 /* ======== Project mode (a page opened with ?project=, from the Portal's project page) ========
    The same visual system as the Portal: cool neutral canvas, white cards with hairline borders, ink pills, colour only for meaning.
    Everything is scoped to .pm, so the public /showcase/ browse page (no project) keeps its look. */
@@ -188,6 +180,11 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm [class*="bg-[#b7410e]"] { background-color: #b42318; }
 .pm .sc-reason { color: #b45309; }
 /* buttons: primary = ink pill, secondary = white pill with a hairline */
+.pm .pick-btn { border-color: #111418; color: #111418; background-color: #fff; font-size: 11.5px; padding: 6px 14px; }
+.pm .pick-btn:hover:not(:disabled) { background-color: #111418; color: #fff; }
+.pm .pick-btn.pick-on { background-color: #111418; color: #fff; }
+.pm .pick-btn.pick-on:hover:not(:disabled) { background-color: #2b3038; }
+.pm .pick-btn:disabled { border-color: #d9dce3; color: #9ca3af; background-color: #fff; }
 .pm .sc-shortlist-btn, .pm .sc-primary { background-color: #111418; color: #fff; }
 .pm .sc-shortlist-btn:hover, .pm .sc-primary:hover { background-color: #2b3038; }
 .pm .sc-toast { background-color: #111418; }
@@ -253,12 +250,4 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm footer { background-color: #f1f3f6; border-color: #e7e9ee; }
 .pm .quote-name-text, .pm h4 { color: #111418; }
 .pm .bg-white\/70 { background-color: #fff; }
-.pm .pick-add { background-color: #111418; border-color: #111418; color: #fff; font-size: 12px; padding: 7px 16px; }
-.pm .pick-add:hover:not(:disabled) { background-color: #2b3038; color: #fff; }
-.pm .pick-secondary { border-color: #d9dce3; color: #111418; background-color: #fff; font-size: 12px; padding: 6px 14px; }
-.pm .pick-secondary:hover:not(:disabled) { border-color: #111418; background-color: #fff; color: #111418; }
-.pm .sc-state { color: #15803d; }
-.pm .sc-link { color: #111418; }
-.pm .sc-detail { background-color: #fff; color: #111418; }
-.pm .sc-detail .sc-thumb[aria-current="true"] { border-color: #111418; }
-.pm .sc-tiers li { background-color: #f9fafb; border-color: #e7e9ee; }
+.pm 
