@@ -10,7 +10,7 @@ export default function ProductImage({ src, alt, onFail }) {
   if (!src || failed) {
     return (
       <div
-        className="sc-noimg flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400"
+        className="sc-noimg flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-white text-stone-400"
       >
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2" />

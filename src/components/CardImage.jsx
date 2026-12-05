@@ -7,9 +7,9 @@ import ProductImage from './ProductImage.jsx'
  */
 export default function CardImage({ gallery, src, alt, label, onOpen }) {
   const [failedSrc, setFailedSrc] = useState('')
-  if (!gallery.length || !src || failedSrc === src) return <div className="sc-noimg-wrap overflow-hidden rounded-xl bg-[#f2efe9]"><ProductImage src={src} alt={alt} /></div>
+  if (!gallery.length || !src || failedSrc === src) return <div className="sc-noimg-wrap overflow-hidden rounded-xl bg-white"><ProductImage src={src} alt={alt} /></div>
   return (
-    <button type="button" onClick={() => onOpen?.(gallery, 0)} className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]" aria-label={label}>
+    <button type="button" onClick={() => onOpen?.(gallery, 0)} className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-white" aria-label={label}>
       <ProductImage src={src} alt={alt} onFail={() => setFailedSrc(src)} />
     </button>
   )

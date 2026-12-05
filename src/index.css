@@ -142,7 +142,7 @@ body {
 .sc-compact .quote-detail-content { display: flex; flex-direction: column; padding: 12px; }
 .sc-compact .quote-thumbnail-container { display: contents; }
 .sc-compact .detail-wrapper { order: 1; }
-.sc-compact .detail-wrapper img, .sc-compact .sc-noimg { aspect-ratio: 4 / 3; max-height: 220px; width: 100%; object-fit: contain; background-color: #f2efe9; }
+.sc-compact .detail-wrapper img, .sc-compact .sc-noimg { aspect-ratio: 4 / 3; max-height: 220px; width: 100%; object-fit: contain; background-color: #ffffff; }
 .sc-compact .sc-details { order: 2; flex: 1 1 auto; }
 .sc-compact .cart-action { order: 3; margin-top: auto; padding-top: 10px; }
 .sc-compact .quote-color-swatches h4 { margin: 8px 0 4px; font-size: 11px; }
