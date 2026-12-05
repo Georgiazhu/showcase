@@ -4,9 +4,9 @@ import { MAX_NOTE, MAX_QTY, buildGrid, diffLines, keyOf, sizeLabel } from '../da
 /**
  * The "Add to shortlist" drawer of one product (project mode). Same size, position and style as the Shortlist drawer; never open together.
  *  1. edit      colour x size grid of quantities (a single field without colours and sizes), prefilled from the draft lines, an optional note,
- *               the live total (est. amount only with price.view), a MOQ hint (a warning, never a block), "Review".
- *  2. review    "Review" shows exactly what will be added, changed and removed (and the note) BELOW the inputs, in the same view; the inputs stay
- *               editable, editing hides the list until Review is pressed again; the footer then offers "Confirm and add to shortlist" / "Confirm changes".
+ *               the live total (est. amount only with price.view), a warning under the totals when below the minimum order (never a block).
+ *  2. live list  below the inputs, "Confirm what will be added / changed" (and the note) updates as the person types (debounced 200 ms); hidden when nothing
+ *               would change (the button is then disabled: "Enter a quantity to add" / "No changes"). One primary button: "Confirm and add to shortlist" / "Confirm changes".
  *  3. done      "Added to your Shortlist · N pcs" with "Continue browsing" and "Open Shortlist".
  *  remove       asks first, then takes every line of this product off ("Remove from shortlist", when editing).
  * Read-only (a viewer or a submitted Shortlist): the lines of this product and the reason, nothing to edit.
@@ -25,6 +25,18 @@ function tierPrice(pricing, qty) {
   for (const t of tiers) if (qty >= Number(t.quantity)) p = Number(t.price)
   return p
 }
+/** The header picture; a missing or broken image shows the neutral line-icon tile, never a broken-image icon. */
+function Thumb({ src }) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed) {
+    return (
+      <span className="sc-thumb sc-noimg flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#f2efe9] text-stone-400" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></svg>
+      </span>
+    )
+  }
+  return <img src={src} alt="" onError={() => setFailed(true)} className="sc-thumb h-14 w-14 shrink-0 rounded-lg bg-[#f2efe9] object-cover" />
+}
 export default function ProductPickDrawer({ product, item, lines, editable, reason, showPrice, onApply, onRemoveAll, onClose, onOpenShortlist }) {
   const boxRef = useRef(null)
   const closeRef = useRef(null)
@@ -35,8 +47,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
   const [touched, setTouched] = useState({}) // key -> text the person typed; untouched cells follow the draft
   const [noteText, setNoteText] = useState(null) // null = untouched: follows the draft
   const [view, setView] = useState('edit') // edit | remove | done
-  const [reviewed, setReviewed] = useState(false) // the list of changes is shown below the inputs
-  const reviewRef = useRef(null)
+  const [settled, setSettled] = useState('') // the input signature the live list was last computed for
   const [busy, setBusy] = useState(false)
   busyRef.current = busy
   const [error, setError] = useState('')
@@ -57,6 +68,13 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
   const symbol = currencySymbol(product.currency)
   const noteTooLong = note.length > MAX_NOTE
   const canReview = editable && diff.ops.length > 0 && !diff.invalid && !noteTooLong && diff.ops.length <= 50
+  const sig = JSON.stringify([touched, noteText])
+  useEffect(() => { const t = setTimeout(() => setSettled(sig), 200); return () => clearTimeout(t) }, [sig])
+  const live = settled === sig // false while the person is still typing: the list and the button wait for the last keystroke
+  const showList = canReview && live
+  const tierMins = tiersOf(product.pricing).map((t) => Number(t.quantity)).filter((n) => n > 0)
+  const minOrder = Math.max(Number(product.moq) || 0, tierMins.length ? Math.min(...tierMins) : 0)
+  const belowMin = minOrder > 0 && diff.total > 0 && diff.total < minOrder
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && !busyRef.current) closeFn.current()
@@ -73,13 +91,12 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
     closeRef.current?.focus()
     return () => document.removeEventListener('keydown', onKey)
   }, [])
-  useEffect(() => { if (reviewed) reviewRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [reviewed])
   const confirm = async () => {
     setBusy(true); setError('')
     const r = await onApply(diff.ops)
     setBusy(false)
     if (r.ok) { setDone({ text: `${hadLines ? 'Shortlist updated' : 'Added to your Shortlist'} · ${r.pcs} ${r.pcs === 1 ? 'pc' : 'pcs'}` }); setView('done') }
-    else { setError(r.text || 'Could not save.'); setReviewed(false); setView('edit') }
+    else { setError(r.text || 'Could not save.'); setView('edit') }
   }
   const removeAll = async () => {
     setBusy(true); setError('')
@@ -94,7 +111,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
     <input
       type="number" min="0" max={MAX_QTY} step="1" inputMode="numeric" placeholder="0"
       value={values[key]} disabled={!editable || busy} aria-label={label} aria-invalid={diff.errors[key] ? 'true' : undefined}
-      onChange={(e) => { setReviewed(false); setTouched((t) => ({ ...t, [key]: e.target.value })) }}
+      onChange={(e) => setTouched((t) => ({ ...t, [key]: e.target.value }))}
       className={`sc-qty w-16 rounded-md border bg-white px-1.5 py-1.5 text-center text-[12px] text-stone-900 disabled:bg-stone-50 disabled:text-stone-500 ${diff.errors[key] ? 'border-[#b42318]' : 'border-stone-300'} ${extraCls}`}
     />
   )
@@ -103,7 +120,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
     <div className="sc-drawer-overlay fixed inset-0 z-[105] bg-black/40" onClick={() => { if (!busy) onClose() }}>
       <aside ref={boxRef} role="dialog" aria-modal="true" aria-label={`Add ${product.name} to the Shortlist`} className="sc-drawer absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b border-stone-200 px-5 py-4">
-          {product.image ? <img src={product.image} alt="" className="sc-thumb h-14 w-14 shrink-0 rounded-lg bg-[#f2efe9] object-cover" /> : <span className="sc-thumb h-14 w-14 shrink-0 rounded-lg bg-[#f2efe9]" aria-hidden="true" />}
+          <Thumb src={product.image} />
           <div className="min-w-0 flex-1">
             <h2 className="text-[16px] font-semibold leading-snug text-stone-900">{product.name}</h2>
             <p className="text-[12px] text-stone-500">{meta.join(' · ')}</p>
@@ -177,19 +194,14 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
               )}
               <label className="mt-4 block text-[12px] text-stone-600">
                 Note (optional)
-                <textarea value={note} onChange={(e) => { setReviewed(false); setNoteText(e.target.value) }} rows={2} maxLength={MAX_NOTE + 50} disabled={busy} placeholder="For example: logo on the left chest"
+                <textarea value={note} onChange={(e) => setNoteText(e.target.value)} rows={2} maxLength={MAX_NOTE + 50} disabled={busy} placeholder="For example: logo on the left chest"
                   className="sc-note mt-1 w-full rounded-md border border-stone-300 bg-white px-2.5 py-2 text-[12px] text-stone-900" />
               </label>
               {noteTooLong && <p className="mt-1 text-[11px] text-[#b42318]" role="alert">A note can have at most {MAX_NOTE} characters.</p>}
               {diff.invalid && <p className="mt-2 text-[11px] text-[#b42318]" role="alert">Quantities must be whole numbers from 0 to {MAX_QTY}.</p>}
               {diff.ops.length > 50 && <p className="mt-2 text-[11px] text-[#b42318]" role="alert">Too many changes at once. Save them in smaller steps.</p>}
-              {product.moq > 0 && diff.total > 0 && diff.total < product.moq && (
-                <p className="sc-moq mt-3 rounded-lg bg-[#fff7e6] px-3 py-2 text-[12px] text-[#b45309]" role="status">
-                  The minimum order for this product is {product.moq} pcs and you have {diff.total}. You can still add it; Cyndi will check the quantity with you.
-                </p>
-              )}
-              {reviewed && canReview && (
-                <div ref={reviewRef} className="sc-review mt-4 rounded-xl border border-stone-200 bg-white p-3" role="region" aria-label="What will change">
+              {showList && (
+                <div className="sc-review mt-4 rounded-xl border border-stone-200 bg-white p-3" role="region" aria-label="What will change">
                   <h3 className="text-[13px] font-semibold text-stone-900">{hadLines ? 'Confirm these changes' : 'Confirm what will be added'}</h3>
                   <ul className="sc-changes mt-2 space-y-1.5 text-[13px] text-stone-800">
                     {diff.text.map((t, i) => <li key={i} className="rounded-lg bg-stone-50 px-3 py-2">{t}</li>)}
@@ -222,15 +234,19 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="sc-totals text-[13px] font-semibold text-stone-900" role="status">
                   {unit !== null && diff.total > 0
-                    ? `${diff.total} ${diff.total === 1 ? 'pc' : 'pcs'} × ${formatMoney(unit)} = est. ${formatMoney(unit * diff.total)}`
+                    ? `${diff.total} ${diff.total === 1 ? 'pc' : 'pcs'} × ${formatMoney(unit)} = est. ${formatMoney(unit * diff.total)}${belowMin ? ' (to be confirmed)' : ''}`
                     : `${diff.total} ${diff.total === 1 ? 'pc' : 'pcs'}`}
                 </p>
                 {hadLines && <button type="button" className="sc-linkbtn text-[12px] font-medium text-stone-500 underline underline-offset-2 hover:text-stone-900" disabled={busy} onClick={() => { setError(''); setView('remove') }}>Remove from shortlist</button>}
               </div>
-              <div className="flex items-center gap-2">
-                <button type="button" className={reviewed && canReview ? secondary : `${primary} flex-1`} disabled={!canReview || busy} title={diff.ops.length ? '' : 'Nothing to change yet'} onClick={() => { setError(''); setReviewed(true) }}>Review</button>
-                {reviewed && canReview && <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={confirm}>{busy ? 'Saving…' : hadLines ? 'Confirm changes' : 'Confirm and add to shortlist'}</button>}
-              </div>
+              {belowMin && (
+                <p className="sc-moq mb-3 rounded-lg bg-[#fff7e6] px-3 py-2 text-[12px] text-[#b45309]" role="status">
+                  Below the minimum order of {minOrder} pcs; Cyndi will confirm the price.
+                </p>
+              )}
+              <button type="button" className={`${primary} w-full`} disabled={!showList || busy} onClick={confirm}>
+                {busy ? 'Saving…' : !canReview && !diff.invalid && !noteTooLong ? (hadLines ? 'No changes' : 'Enter a quantity to add') : hadLines ? 'Confirm changes' : 'Confirm and add to shortlist'}
+              </button>
             </>
           ) : view === 'remove' ? (
             <div className="flex items-center gap-2">
