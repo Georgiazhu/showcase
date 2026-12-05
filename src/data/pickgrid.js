@@ -3,6 +3,8 @@ const SEP = '\u0001'
 export const keyOf = (colorId, size) => `${colorId || ''}${SEP}${size || ''}`
 export const MAX_QTY = 100000
 export const MAX_NOTE = 300
+/** What a person reads for a size: the catalogue's OS is shown as One size. */
+export const sizeLabel = (s) => (String(s || '').toUpperCase() === 'OS' ? 'One size' : s || '')
 /** The grid of one product: rows = colours, columns = sizes; lines that fit no cell any more are kept as extra rows so nothing is lost. */
 export function buildGrid(item, lines) {
   const colors = (Array.isArray(item?.colors) ? item.colors : []).filter((c) => c && typeof c.id === 'string' && c.id)
@@ -25,7 +27,7 @@ export function diffLines({ productId, grid, lines, values, note, noteTouched })
     ...grid.extra.map((l) => ({ key: keyOf(l.colorId, l.size), color: { id: l.colorId, name: l.colorName || l.colorId }, size: l.size, extra: true }))]
   const updates = [], removes = [], adds = [], text = [], errors = {}
   let total = 0
-  const label = (c, s) => [c.name, s].filter(Boolean).join(' · ') || 'Quantity'
+  const label = (c, s) => [c.name, sizeLabel(s)].filter(Boolean).join(' · ') || 'Quantity'
   const noteText = String(note || '').trim()
   for (const k of keys) {
     const q = parseQty(values[k.key])

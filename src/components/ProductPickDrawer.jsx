@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatMoney } from '../data/currency.js'
-import { MAX_NOTE, MAX_QTY, buildGrid, diffLines, keyOf } from '../data/pickgrid.js'
+import { currencySymbol, formatAmount, formatMoney } from '../data/currency.js'
+import { MAX_NOTE, MAX_QTY, buildGrid, diffLines, keyOf, sizeLabel } from '../data/pickgrid.js'
 /**
  * The "Add to shortlist" drawer of one product (project mode). Same size, position and style as the Shortlist drawer; never open together.
  *  1. edit      colour x size grid of quantities (a single field without colours and sizes), prefilled from the draft lines, an optional note,
  *               the live total (est. amount only with price.view), a MOQ hint (a warning, never a block), "Review".
- *  2. confirm   exactly what will be added, changed and removed; "Back" and "Confirm and add to shortlist" / "Confirm changes".
+ *  2. review    "Review" shows exactly what will be added, changed and removed (and the note) BELOW the inputs, in the same view; the inputs stay
+ *               editable, editing hides the list until Review is pressed again; the footer then offers "Confirm and add to shortlist" / "Confirm changes".
  *  3. done      "Added to your Shortlist · N pcs" with "Continue browsing" and "Open Shortlist".
  *  remove       asks first, then takes every line of this product off ("Remove from shortlist", when editing).
  * Read-only (a viewer or a submitted Shortlist): the lines of this product and the reason, nothing to edit.
@@ -14,6 +15,9 @@ import { MAX_NOTE, MAX_QTY, buildGrid, diffLines, keyOf } from '../data/pickgrid
  * lines = this product's lines of the draft ({ lineNo, colorId, colorName, size, qty, note });
  * onApply(ops) / onRemoveAll() -> Promise<{ ok, text?, pcs? }>.
  */
+function tiersOf(pricing) {
+  return (Array.isArray(pricing) ? pricing : []).filter((t) => Number.isFinite(Number(t?.quantity)) && Number.isFinite(Number(t?.price))).sort((a, b) => a.quantity - b.quantity)
+}
 function tierPrice(pricing, qty) {
   const tiers = (Array.isArray(pricing) ? pricing : []).filter((t) => Number.isFinite(Number(t?.quantity)) && Number.isFinite(Number(t?.price))).sort((a, b) => a.quantity - b.quantity)
   if (!tiers.length) return null
@@ -30,7 +34,9 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
   const grid = useMemo(() => buildGrid(item, lines), [item, lines])
   const [touched, setTouched] = useState({}) // key -> text the person typed; untouched cells follow the draft
   const [noteText, setNoteText] = useState(null) // null = untouched: follows the draft
-  const [view, setView] = useState('edit') // edit | confirm | remove | done
+  const [view, setView] = useState('edit') // edit | remove | done
+  const [reviewed, setReviewed] = useState(false) // the list of changes is shown below the inputs
+  const reviewRef = useRef(null)
   const [busy, setBusy] = useState(false)
   busyRef.current = busy
   const [error, setError] = useState('')
@@ -46,6 +52,9 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
   const hadLines = (lines || []).length > 0
   const pcsNow = (lines || []).reduce((n, l) => n + (Number(l.qty) || 0), 0)
   const unit = showPrice ? tierPrice(product.pricing, diff.total) : null
+  const tiers = showPrice ? tiersOf(product.pricing) : []
+  const activeTier = tiers.reduce((a, t, i) => (diff.total >= Number(t.quantity) ? i : a), -1)
+  const symbol = currencySymbol(product.currency)
   const noteTooLong = note.length > MAX_NOTE
   const canReview = editable && diff.ops.length > 0 && !diff.invalid && !noteTooLong && diff.ops.length <= 50
   useEffect(() => {
@@ -64,12 +73,13 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
     closeRef.current?.focus()
     return () => document.removeEventListener('keydown', onKey)
   }, [])
+  useEffect(() => { if (reviewed) reviewRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [reviewed])
   const confirm = async () => {
     setBusy(true); setError('')
     const r = await onApply(diff.ops)
     setBusy(false)
     if (r.ok) { setDone({ text: `${hadLines ? 'Shortlist updated' : 'Added to your Shortlist'} · ${r.pcs} ${r.pcs === 1 ? 'pc' : 'pcs'}` }); setView('done') }
-    else { setError(r.text || 'Could not save.'); setView('edit') }
+    else { setError(r.text || 'Could not save.'); setReviewed(false); setView('edit') }
   }
   const removeAll = async () => {
     setBusy(true); setError('')
@@ -84,7 +94,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
     <input
       type="number" min="0" max={MAX_QTY} step="1" inputMode="numeric" placeholder="0"
       value={values[key]} disabled={!editable || busy} aria-label={label} aria-invalid={diff.errors[key] ? 'true' : undefined}
-      onChange={(e) => setTouched((t) => ({ ...t, [key]: e.target.value }))}
+      onChange={(e) => { setReviewed(false); setTouched((t) => ({ ...t, [key]: e.target.value })) }}
       className={`sc-qty w-16 rounded-md border bg-white px-1.5 py-1.5 text-center text-[12px] text-stone-900 disabled:bg-stone-50 disabled:text-stone-500 ${diff.errors[key] ? 'border-[#b42318]' : 'border-stone-300'} ${extraCls}`}
     />
   )
@@ -109,7 +119,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                 <ul className="divide-y divide-stone-100">
                   {lines.map((l) => (
                     <li key={l.lineNo} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
-                      <span className="text-stone-800">{[l.colorName, l.size].filter(Boolean).join(' · ') || 'Quantity'}</span>
+                      <span className="text-stone-800">{[l.colorName, sizeLabel(l.size)].filter(Boolean).join(' · ') || 'Quantity'}</span>
                       <b>{l.qty} pcs</b>
                     </li>
                   ))}
@@ -118,6 +128,18 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
             </>
           ) : view === 'edit' ? (
             <>
+              {tiers.length > 0 && (
+                <div className="sc-tiers mb-3 rounded-xl border border-stone-200 px-3 py-2" aria-label="Quantity prices">
+                  <p className="text-[11px] font-semibold text-stone-500">Quantity prices</p>
+                  <ul className="mt-1 flex flex-wrap gap-1.5">
+                    {tiers.map((t, i) => (
+                      <li key={t.quantity} aria-current={i === activeTier ? 'true' : undefined} className={`sc-tier rounded-full border px-2.5 py-1 text-[12px] ${i === activeTier ? 'sc-tier-on border-stone-900 bg-stone-900 font-semibold text-white' : 'border-stone-200 text-stone-600'}`}>
+                        {t.quantity}+ pcs · {symbol}{formatAmount(t.price)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="mb-3 text-[12px] text-stone-500">{hadLines ? 'Change the quantities, then review.' : 'Enter a quantity for each colour and size you want, then review.'}</p>
               {!grid.hasColors && !grid.hasSizes && grid.extra.length === 0 ? (
                 <label className="flex items-center justify-between gap-3 text-[13px] text-stone-700">Quantity {qtyInput(keyOf('', ''), `Quantity of ${product.name}`)}</label>
@@ -127,7 +149,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                     <thead>
                       <tr>
                         <th scope="col" className="bg-stone-50 px-3 py-2 text-left text-[11px] font-semibold text-stone-500">{grid.hasColors ? 'Colour' : ''}</th>
-                        {grid.cols.map((s) => <th key={s || 'q'} scope="col" className="bg-stone-50 px-1 py-2 text-center text-[11px] font-semibold text-stone-500">{s || 'Qty'}</th>)}
+                        {grid.cols.map((s) => <th key={s || 'q'} scope="col" className="bg-stone-50 px-1 py-2 text-center text-[11px] font-semibold text-stone-500">{sizeLabel(s) || 'Qty'}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -136,7 +158,7 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                           <th scope="row" className="whitespace-nowrap px-3 py-1.5 text-left font-medium text-stone-800">
                             {r.hex ? <i className="sc-swatch mr-2 inline-block h-3 w-3 rounded-full align-[-1px] ring-1 ring-black/15" style={{ backgroundColor: r.hex }} /> : null}{r.name}
                           </th>
-                          {grid.cols.map((s) => <td key={s || 'q'} className="px-1 py-1.5 text-center">{qtyInput(keyOf(r.id, s), `${[r.name, s].filter(Boolean).join(' ')} quantity`)}</td>)}
+                          {grid.cols.map((s) => <td key={s || 'q'} className="px-1 py-1.5 text-center">{qtyInput(keyOf(r.id, s), `${[r.name, sizeLabel(s)].filter(Boolean).join(' ')} quantity`)}</td>)}
                         </tr>
                       ))}
                     </tbody>
@@ -148,14 +170,14 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                   <p className="text-[11px] font-semibold text-stone-500">Other lines on your Shortlist</p>
                   {grid.extra.map((l) => (
                     <label key={l.lineNo} className="mt-1.5 flex items-center justify-between gap-3 text-[12px] text-stone-700">
-                      {[l.colorName, l.size].filter(Boolean).join(' · ') || 'Quantity'} {qtyInput(keyOf(l.colorId, l.size), `${[l.colorName, l.size].filter(Boolean).join(' ')} quantity`)}
+                      {[l.colorName, sizeLabel(l.size)].filter(Boolean).join(' · ') || 'Quantity'} {qtyInput(keyOf(l.colorId, l.size), `${[l.colorName, sizeLabel(l.size)].filter(Boolean).join(' ')} quantity`)}
                     </label>
                   ))}
                 </div>
               )}
               <label className="mt-4 block text-[12px] text-stone-600">
                 Note (optional)
-                <textarea value={note} onChange={(e) => setNoteText(e.target.value)} rows={2} maxLength={MAX_NOTE + 50} disabled={busy} placeholder="For example: logo on the left chest"
+                <textarea value={note} onChange={(e) => { setReviewed(false); setNoteText(e.target.value) }} rows={2} maxLength={MAX_NOTE + 50} disabled={busy} placeholder="For example: logo on the left chest"
                   className="sc-note mt-1 w-full rounded-md border border-stone-300 bg-white px-2.5 py-2 text-[12px] text-stone-900" />
               </label>
               {noteTooLong && <p className="mt-1 text-[11px] text-[#b42318]" role="alert">A note can have at most {MAX_NOTE} characters.</p>}
@@ -166,16 +188,18 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                   The minimum order for this product is {product.moq} pcs and you have {diff.total}. You can still add it; Cyndi will check the quantity with you.
                 </p>
               )}
-            </>
-          ) : view === 'confirm' ? (
-            <>
-              <h3 className="text-[14px] font-semibold text-stone-900">{hadLines ? 'Confirm these changes' : 'Confirm what will be added'}</h3>
-              <ul className="sc-changes mt-3 space-y-1.5 text-[13px] text-stone-800">
-                {diff.text.map((t, i) => <li key={i} className="rounded-lg bg-stone-50 px-3 py-2">{t}</li>)}
-              </ul>
-              <p className="mt-3 text-[12px] text-stone-500">
-                {diff.total} {diff.total === 1 ? 'pc' : 'pcs'} of this product on your Shortlist{unit !== null ? ` · est. ${formatMoney(unit * diff.total)}` : ''}.
-              </p>
+              {reviewed && canReview && (
+                <div ref={reviewRef} className="sc-review mt-4 rounded-xl border border-stone-200 bg-white p-3" role="region" aria-label="What will change">
+                  <h3 className="text-[13px] font-semibold text-stone-900">{hadLines ? 'Confirm these changes' : 'Confirm what will be added'}</h3>
+                  <ul className="sc-changes mt-2 space-y-1.5 text-[13px] text-stone-800">
+                    {diff.text.map((t, i) => <li key={i} className="rounded-lg bg-stone-50 px-3 py-2">{t}</li>)}
+                  </ul>
+                  {note.trim() && <p className="sc-review-note mt-2 text-[12px] text-stone-600"><b className="font-semibold text-stone-700">Note:</b> {note.trim()}</p>}
+                  <p className="mt-2 text-[12px] text-stone-500">
+                    {diff.total} {diff.total === 1 ? 'pc' : 'pcs'} of this product on your Shortlist{unit !== null ? ` · est. ${formatMoney(unit * diff.total)}` : ''}.
+                  </p>
+                </div>
+              )}
             </>
           ) : view === 'remove' ? (
             <>
@@ -195,19 +219,19 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
             <button type="button" onClick={onClose} className={`${secondary} w-full`}>Close</button>
           ) : view === 'edit' ? (
             <>
-              <p className="sc-totals mb-3 text-[13px] font-semibold text-stone-900" role="status">
-                {diff.total} {diff.total === 1 ? 'pc' : 'pcs'}{unit !== null && diff.total > 0 ? ` · est. ${formatMoney(unit * diff.total)}` : ''}
-              </p>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="sc-totals text-[13px] font-semibold text-stone-900" role="status">
+                  {unit !== null && diff.total > 0
+                    ? `${diff.total} ${diff.total === 1 ? 'pc' : 'pcs'} × ${formatMoney(unit)} = est. ${formatMoney(unit * diff.total)}`
+                    : `${diff.total} ${diff.total === 1 ? 'pc' : 'pcs'}`}
+                </p>
+                {hadLines && <button type="button" className="sc-linkbtn text-[12px] font-medium text-stone-500 underline underline-offset-2 hover:text-stone-900" disabled={busy} onClick={() => { setError(''); setView('remove') }}>Remove from shortlist</button>}
+              </div>
               <div className="flex items-center gap-2">
-                {hadLines && <button type="button" className={secondary} disabled={busy} onClick={() => { setError(''); setView('remove') }}>Remove from shortlist</button>}
-                <button type="button" className={`${primary} ml-auto flex-1`} disabled={!canReview || busy} title={diff.ops.length ? '' : 'Nothing to change yet'} onClick={() => { setError(''); setView('confirm') }}>Review</button>
+                <button type="button" className={reviewed && canReview ? secondary : `${primary} flex-1`} disabled={!canReview || busy} title={diff.ops.length ? '' : 'Nothing to change yet'} onClick={() => { setError(''); setReviewed(true) }}>Review</button>
+                {reviewed && canReview && <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={confirm}>{busy ? 'Saving…' : hadLines ? 'Confirm changes' : 'Confirm and add to shortlist'}</button>}
               </div>
             </>
-          ) : view === 'confirm' ? (
-            <div className="flex items-center gap-2">
-              <button type="button" className={secondary} disabled={busy} onClick={() => setView('edit')}>Back</button>
-              <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={confirm}>{busy ? 'Saving…' : hadLines ? 'Confirm changes' : 'Confirm and add to shortlist'}</button>
-            </div>
           ) : view === 'remove' ? (
             <div className="flex items-center gap-2">
               <button type="button" className={secondary} disabled={busy} onClick={() => setView('edit')}>Back</button>

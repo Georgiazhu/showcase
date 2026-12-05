@@ -246,8 +246,6 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm .quote-name-text, .pm h4 { color: #111418; }
 .pm .bg-white\/70 { background-color: #fff; }
 /* ======== Project mode: product cards with one button, and the add / edit drawer ======== */
-.pm .pc-card .quote-detail-content { padding: 12px; }
-.pm .pc-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm .pc-btn { border: 1px solid transparent; cursor: pointer; }
 .pm .pc-btn-add { background-color: #111418; border-color: #111418; color: #fff; }
 .pm .pc-btn-add:hover { background-color: #2b3038; }

@@ -1,68 +1,212 @@
+import { useState } from 'react'
+import ColorSwatches from './ColorSwatches.jsx'
 import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 import { productOutOfStock } from '../data/stock.js'
 /**
- * The product card of the Showcase in project mode: the picture, name and SKU, a few facts, the colours as plain dots (display only),
- * the price (only for roles that see prices) and ONE button that opens the side drawer:
+ * The product card of the Showcase in project mode: the SAME information as the normal Showcase card (images, name, SKU, description, features,
+ * MOQ, lead time, materials, spec / size chart link, colours, quantity price tiers and price notes; price data only with price.view),
+ * without the ordering inputs. ONE button opens the side drawer where colour, size and quantity are chosen:
  *   not on the draft Shortlist  ->  "Add to shortlist"
  *   on the draft Shortlist      ->  "On shortlist · <pcs> pcs · Edit"
  *   read-only (viewer, submitted Shortlist) -> "View"
- * Colour, size and quantity are chosen in the drawer, never on the card. No toggle, no remove here.
  * pick = { mode: 'add' | 'readonly', added, pcs, onOpen }
  */
 export default function ProjectProductCard({ product, pick, onOpenGallery, canSeePrice }) {
+  // Identify the selected swatch by index: names may be blank, and two
+  // swatches can share a name.
+  const [activeIndex, setActiveIndex] = useState(null)
+
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
-  const mainImage = product.image || gallery[0]
+  const colorImages = product.colors?.[activeIndex]?.image
+  const mainImage = colorImages || product.image || gallery[0]
+
   const symbol = currencySymbol(product.currency)
-  const prices = (product.pricing || []).map((t) => Number(t.price)).filter((n) => Number.isFinite(n))
-  const from = canSeePrice && prices.length ? Math.min(...prices) : null
-  const colors = (product.colors || []).slice(0, 8)
-  const more = (product.colors || []).length - colors.length
-  const out = productOutOfStock(product)
+  const pricing = canSeePrice ? product.pricing || [] : []
   const open = () => pick?.onOpen?.()
-  // The picture opens the photographs when there are any, otherwise the drawer: a click always does something.
-  const onImage = () => (gallery.length ? onOpenGallery?.(gallery, 0) : open())
   const readOnly = !pick || pick.mode !== 'add'
   const label = readOnly ? 'View' : pick.added ? `On shortlist · ${pick.pcs} ${pick.pcs === 1 ? 'pc' : 'pcs'} · Edit` : 'Add to shortlist'
+  const outOfStock = productOutOfStock(product)
+
   return (
-    <div className="quote-detail-wrapper pc-card mb-6">
-      <div className="quote-detail-content flex h-full flex-col rounded-2xl border border-stone-200 bg-white p-3">
-        <div className="detail-wrapper relative overflow-hidden rounded-xl">
-          <button type="button" onClick={onImage} className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]" aria-label={`View ${product.name}`}>
-            <ProductImage src={mainImage} alt={product.name} />
-          </button>
-          {out && <span className="sc-oos pointer-events-none absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#b7410e] shadow-sm">Out of stock</span>}
+    <div className="quote-detail-wrapper pc-card mb-10">
+      <div className="quote-detail-content h-full rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,31,58,0.04)] transition hover:border-stone-300 hover:shadow-[0_10px_28px_rgba(15,31,58,0.08)]">
+        {/* Thumbnail + Add to cart */}
+        <div className="quote-thumbnail-container pb-2 text-center">
+          <div className="detail-wrapper relative overflow-hidden rounded-xl">
+            <button
+              type="button"
+              onClick={() => onOpenGallery?.(gallery, 0)}
+              className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]"
+              aria-label={`View ${product.name} images`}
+            >
+              <ProductImage
+                src={mainImage}
+                alt={product.name}
+                onClick={() => onOpenGallery?.(gallery, 0)}
+              />
+            </button>
+            {outOfStock && (
+              <span className="sc-oos pointer-events-none absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#b7410e] shadow-sm">
+                Out of stock
+              </span>
+            )}
+            {gallery.length > 1 && (
+              <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
+                {gallery.length} photos
+              </span>
+            )}
+          </div>
+
+          <div className="cart-action pt-2.5">
+            <button
+              type="button"
+              onClick={open}
+              disabled={!pick}
+              className={`pc-btn ${readOnly ? 'pc-btn-view' : pick.added ? 'pc-btn-on' : 'pc-btn-add'} w-full rounded-full px-4 py-2 text-[12px] font-medium transition`}
+            >
+              {label}
+            </button>
+          </div>
+
         </div>
-        <div className="mt-3 flex-1">
-          <h5 className="quote-name-text text-[14px] font-semibold leading-snug text-stone-900">{product.name}</h5>
-          <p className="mt-0.5 text-[11px] text-stone-400">{product.sku}</p>
-          {(product.moq || product.leadTime) && (
-            <p className="mt-1.5 text-[12px] text-stone-500">
-              {[product.moq ? `MOQ ${product.moq} pcs` : '', product.leadTime ? `${product.leadTime} days` : ''].filter(Boolean).join(' · ')}
+        {/* Details */}
+        <div className="quote-details detail_view">
+          <h5 className="quote-name-text mt-4 text-[15px] font-bold leading-snug text-stone-900">
+            {product.name}
+          </h5>
+          <p className="quote-id-text text-[10px] text-stone-400">{product.sku}</p>
+
+          {product.description && (
+            <p className="mt-2 text-[13px] leading-relaxed text-stone-600">{product.description}</p>
+          )}
+
+          {product.features?.length > 0 && (
+            <ul className="mt-3 space-y-1">
+              {product.features.map((f, i) => (
+                <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-stone-600">
+                  <span className="mt-[7px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#e07a3a]" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {product.spec && (
+            <p className="mt-3 text-[12px] text-stone-500">
+              <span className="font-bold text-stone-700">Spec:</span> {product.spec}
             </p>
           )}
-          {product.description && <p className="pc-desc mt-1.5 text-[12px] leading-relaxed text-stone-600">{product.description}</p>}
-          {colors.length > 0 && (
-            <div className="pc-dots mt-2 flex flex-wrap items-center gap-1.5" aria-label={`Colours: ${(product.colors || []).map((c) => c.name).filter(Boolean).join(', ')}`}>
-              {colors.map((c, i) => (
-                <span key={`${c.name || c.hex}-${i}`} title={c.name || ''} className="pc-dot h-4 w-4 rounded-full ring-1 ring-black/15" style={{ backgroundColor: c.hex || '#d6d3d1' }} />
-              ))}
-              {more > 0 && <span className="text-[11px] text-stone-500">+{more}</span>}
+
+          {(product.moq || product.leadTime) && (
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+              {product.moq ? (
+                <p className="text-[12px] text-stone-500">
+                  <span className="font-bold text-stone-700">MOQ:</span> {product.moq} pcs
+                </p>
+              ) : null}
+              {product.leadTime ? (
+                <p className="text-[12px] text-stone-500">
+                  <span className="font-bold text-stone-700">Lead time:</span> {product.leadTime} days
+                </p>
+              ) : null}
             </div>
           )}
-          {from !== null && <p className="pc-price mt-2 text-[13px] font-semibold text-stone-900">From {symbol}{formatAmount(from)}</p>}
-        </div>
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={open}
-            disabled={!pick}
-            className={`pc-btn ${readOnly ? 'pc-btn-view' : pick.added ? 'pc-btn-on' : 'pc-btn-add'} w-full rounded-full px-4 py-2 text-[12px] font-medium transition`}
-          >
-            {label}
-          </button>
+
+          {product.materials && (
+            <p className="mt-3 text-[12px] text-stone-500">
+              <span className="font-bold text-stone-700">Materials:</span> {product.materials}
+            </p>
+          )}
+
+          <ColorSwatches
+            colors={product.colors}
+            activeIndex={activeIndex}
+            onSelect={(c, i) => setActiveIndex(i === activeIndex ? null : i)}
+          />
+
+          {(() => {
+            // sizeChart may be an array (normal) or a single URL (legacy rows).
+            const charts = Array.isArray(product.sizeChart)
+              ? product.sizeChart.filter(Boolean)
+              : product.sizeChart
+                ? [product.sizeChart]
+                : []
+            if (!charts.length) return null
+            const label = charts.length > 1 ? `Size Chart (${charts.length})` : 'Size Chart'
+            const link = (
+              <button
+                type="button"
+                onClick={() => onOpenGallery?.(charts, 0, 'Size Chart')}
+                className="font-medium text-[#b7410e] underline underline-offset-2 transition hover:text-[#e07a3a]"
+              >
+                {label}
+              </button>
+            )
+            return (
+              <div className="quote-details-info">
+                <h4 className="mb-1 mt-3 text-[13px] font-bold text-stone-900">Sizes</h4>
+                <p className="text-[13px] text-stone-600">
+                  {product.sizes?.length > 0 ? (
+                    <>
+                      {product.sizes.join(' · ')}
+                      {' · '}
+                      {link}
+                    </>
+                  ) : (
+                    link
+                  )}
+                </p>
+              </div>
+            )
+          })()}
+
+          {pricing.length > 0 && (
+            <table className="quantity-table mt-3">
+              <tbody>
+                {pricing.length === 1 ? (
+                  <>
+                    <tr>
+                      <td>Quantity</td>
+                      <td>{pricing[0].quantity}</td>
+                    </tr>
+                    <tr>
+                      <td>Price</td>
+                      <td>
+                        {symbol}
+                        {formatAmount(pricing[0].price)}
+                      </td>
+                    </tr>
+                  </>
+                ) : (
+                  pricing.map((tier) => (
+                    <tr key={tier.quantity}>
+                      <td>Quantity</td>
+                      <td>
+                        {tier.quantity} — {symbol}
+                        {formatAmount(tier.price)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          )}
+
+          {canSeePrice && product.priceIncludes && (
+            <div className="quote-details-info">
+              <h4 className="mb-1 mt-3 text-[13px] font-bold text-stone-900">Price Includes</h4>
+              <p className="text-[12px] leading-relaxed text-stone-600">{product.priceIncludes}</p>
+              {product.priceNotes?.map((n, i) => (
+                <p key={i} className="text-[11px] italic text-stone-400">
+                  {n}
+                </p>
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
     </div>
   )
 }
