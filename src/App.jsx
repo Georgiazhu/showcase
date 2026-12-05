@@ -15,7 +15,6 @@ import { cancelOrder, fetchOrder, listOrders, placeOrder } from './data/orders.j
 import ProjectBar from './components/ProjectBar.jsx'
 import ProjectPickerDialog from './components/ProjectPickerDialog.jsx'
 import ShortlistDrawer from './components/ShortlistDrawer.jsx'
-import ProductDetailDialog from './components/ProductDetailDialog.jsx'
 import ConfirmRemoveDialog from './components/ConfirmRemoveDialog.jsx'
 import {
   CONFIRMED_TEXT, addErrorMessage, addSelectionLine, backToShortlistUrl, fetchProjectOverview, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
@@ -63,7 +62,6 @@ export default function App() {
   const [pickable, setPickable] = useState(null)
   const [notice, setNotice] = useState('')
   const [picker, setPicker] = useState(null) // product the project picker is open for
-  const [detailProduct, setDetailProduct] = useState(null) // the product whose detail view is open
   const [drawerOpen, setDrawerOpen] = useState(false) // the Shortlist drawer (the project-mode cart)
   const [query, setQuery] = useState('') // project mode: filters the cards by name or SKU
   const [confirmRemove, setConfirmRemove] = useState(null) // { productId, name, lineNos, lines }
@@ -874,7 +872,6 @@ export default function App() {
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
-                        onOpenDetail={() => setDetailProduct({ ...product, categoryName: category.name })}
                         pick={pickFor(product)}
                       />
                     ) : (
@@ -882,7 +879,6 @@ export default function App() {
                         key={product.id}
                         product={{ ...product, categoryName: category.name }}
                         onOpenGallery={openGallery}
-                        onOpenDetail={() => setDetailProduct({ ...product, categoryName: category.name })}
                         onAddToCart={canOrder ? handleAddToCart : undefined}
                         canOrder={canOrder}
                         pick={pickFor(product)}
@@ -937,17 +933,6 @@ export default function App() {
         </div>
       </footer>
 
-      {detailProduct && (
-        <ProductDetailDialog
-          product={detailProduct}
-          onClose={() => setDetailProduct(null)}
-          onOpenGallery={openGallery}
-          onAddToCart={canOrder ? handleAddToCart : undefined}
-          canOrder={canOrder}
-          pick={pickFor(detailProduct)}
-          cartQtyFor={cartQtyFor}
-        />
-      )}
       <GalleryModal
         images={gallery.images}
         index={gallery.index}

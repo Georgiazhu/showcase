@@ -30,7 +30,7 @@ export default function GalleryModal({ images, index, onClose, onNavigate, title
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
