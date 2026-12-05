@@ -202,13 +202,16 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm .sc-toast a { color: #bfdbfe; }
 .pm .sc-drawer { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
 /* project header bar: back link, title and number, a small copy of the Portal's stepper */
-.pm .pm-headbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-width: 0; flex: 1 1 auto; }
+.pm .pm-headbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 16px; min-width: 0; flex: 1 1 320px; }
+.pm .pm-barin { min-height: 52px; }
+.pm .pm-pills { background: transparent; }
+.pm .pm-pill { display: inline-block; border: 1px solid #d9dce3; background: #fff; border-radius: 999px; padding: 5px 14px; font-size: 12.5px; font-weight: 500; color: #374151; }
+.pm .pm-pill:hover { border-color: #111418; color: #111418; }
 .pm .pm-back { display: inline-flex; align-items: center; border: 1px solid #d9dce3; background: #fff; border-radius: 999px; padding: 5px 13px; font-size: 12px; font-weight: 500; color: #111418; white-space: nowrap; }
 .pm .pm-back:hover { background-color: #f6f7f9; border-color: #c5cad3; }
-.pm .pm-headtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
-.pm .pm-headname { font-size: 15px; font-weight: 600; color: #111418; }
-.pm .pm-headno { font-size: 12px; color: #6b7280; }
-.pm .pm-mini { display: inline-flex; align-items: center; margin: 0 0 0 auto; padding: 0; list-style: none; }
+.pm .pm-headtitle { display: flex; align-items: baseline; gap: 4px 10px; min-width: 0; flex: 0 1 auto; }
+.pm .pm-headname { font-size: 15px; font-weight: 600; color: #111418; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(46vw, 460px); }
+.pm .pm-mini { display: inline-flex; align-items: center; margin: 0 0 0 4px; padding: 0; list-style: none; }
 .pm .pm-dot { position: relative; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2px solid #c5cad3; margin-left: 14px; }
 .pm .pm-dot:first-child { margin-left: 0; }
 .pm .pm-dot::before { content: ""; position: absolute; top: 50%; right: 100%; width: 14px; height: 2px; margin-top: -1px; background: #d9dce3; }
@@ -217,10 +220,11 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm .pm-dot-done { background: #15803d; border-color: #15803d; }
 .pm .pm-dot-current { background: #f59e0b; border-color: #f59e0b; box-shadow: 0 0 0 2px #fff7e6; }
 .pm .pm-dot-waiting { background: #bfdbfe; border-color: #3b82f6; }
-/* narrow screens: the category chips wrap so the search box and the Shortlist button stay on screen */
-@media (max-width: 760px) {
-  .pm .sc-catrow ul { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
-  .pm .sc-catrow li.ml-auto { margin-left: 0; padding-left: 0; }
+/* narrow screens: the one project bar wraps: back link and title on the first line, search and Shortlist on the second */
+@media (max-width: 699px) {
+  .pm .pm-headbar { flex: 1 1 100%; }
+  .pm .pm-actions { margin-left: 0; width: 100%; }
+  .pm .pm-actions .sc-search { flex: 1 1 auto; width: auto; min-width: 0; }
 }
 /* ======== The Portal's top navigation (every signed-in Showcase page): same items, line icons, ink text and thin ink underline ======== */
 .pn-bar { border-color: #e7e9ee; }

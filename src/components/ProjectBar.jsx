@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHOOSE_PROJECT_TEXT } from '../data/picking.js'
 import ProjectHeaderBar from './ProjectHeaderBar.jsx'
-import { CONFIRMED_TEXT, backToProjectUrl, backToShortlistUrl } from '../data/selection.js'
+import { CONFIRMED_TEXT, backToProjectUrl } from '../data/selection.js'
 /**
- * The "current project" bar at the top of the Showcase.
- *  - editor (selection.edit): "Adding to: <PRJ no> <title> ▾ · <N> selected · Go to Shortlist". The ▾ menu lists the company's
- *    projects that can still be picked for. Without a project: "Choose a project to start picking".
- *  - other roles: a slim read-only line, only when a project filter (?project=) is in use. No add wording.
+ * The ONE project bar under the Portal navigation (the only sticky bar besides it).
+ *  - project mode (?project=): left "← PRJ-.." back link, the project title (truncated) and the read-only mini stepper; right the search field and
+ *    "Shortlist (n)" (opens the Shortlist drawer). No project switcher: the project is chosen in the Portal. While the project is not ready,
+ *    the back link and a short message are shown.
+ *  - public page for editors without a project: "Choose a project to start picking" with the project menu (unchanged).
  * Every value is rendered as React text (escaped); links are built from a validated project number.
  */
 export default function ProjectBar({
-  editor, ctx, projectNo, backUrl, pickable, notice, onChoose, onMenuOpen, onRetry, canViewShortlist,
+  editor, ctx, projectNo, backUrl, pickable, notice, onChoose, onMenuOpen, onRetry, search = null, shortlist = null,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const rootRef = useRef(null)
@@ -32,21 +33,25 @@ export default function ProjectBar({
 
   // While the project is not ready (loading, not found, not published...) the way back to the Portal is still there.
   const waitingBack = projectNo && ctx?.status !== 'ready'
-    ? <a href={backUrl || backToProjectUrl(projectNo)} className="pm-back">← Back to {projectNo}</a>
+    ? <a href={backUrl || backToProjectUrl(projectNo)} className="pm-back" aria-label={`Back to ${projectNo}`}>← {projectNo}</a>
     : null
   const shell = (children, tone = 'plain') => (
     <div className={`border-b ${tone === 'warn' ? 'border-[#e8c9b0] bg-[#fdf3ea]' : 'border-stone-200 bg-white'}`} data-project-bar>
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 lg:px-10">{waitingBack}{children}</div>
+      <div className="pm-barin mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2 lg:px-10">{waitingBack}{children}</div>
     </div>
   )
-  const shortlistHref = projectNo ? backToShortlistUrl(projectNo) : '/portal/dashboard/'
-  const shortlistLink = (
-    <a
-      href={shortlistHref}
-      className="ml-auto rounded-full border border-stone-300 px-3.5 py-1.5 text-[12px] font-medium text-stone-700 transition hover:border-stone-900 hover:text-stone-900"
-    >
-      Go to Shortlist
-    </a>
+  const actions = (
+    <div className="pm-actions ml-auto flex shrink-0 items-center gap-2">
+      {search && (
+        <input type="search" value={search.value} onChange={(e) => search.onChange(e.target.value)} placeholder="Search products" aria-label="Search products"
+          className="sc-search w-40 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-[12px] text-stone-900 sm:w-52" />
+      )}
+      {shortlist && (
+        <button type="button" onClick={shortlist.onOpen} className="sc-shortlist-btn rounded-full bg-[#C4763B] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#A85E2C]">
+          Shortlist ({shortlist.count})
+        </button>
+      )}
+    </div>
   )
   const status = ctx?.status || (projectNo ? 'loading' : '')
 
@@ -61,13 +66,13 @@ export default function ProjectBar({
     return shell(
       <>
         <ProjectHeaderBar projectNo={projectNo} title={ctx.title} steps={ctx.steps} backUrl={backUrl} />
-        {canViewShortlist ? shortlistLink : null}
+        {actions}
       </>,
     )
   }
 
   const confirmed = ctx?.sheet?.status === 'confirmed'
-  const menu = (
+  const menu = projectNo ? null : (
     <div className="relative" ref={rootRef}>
       <button
         type="button"
@@ -118,7 +123,7 @@ export default function ProjectBar({
       <>
         <span className="text-[13px] font-semibold text-stone-900">{CHOOSE_PROJECT_TEXT}</span>
         {menu}
-        {shortlistLink}
+        <a href="/portal/dashboard/" className="ml-auto rounded-full border border-stone-300 px-3.5 py-1.5 text-[12px] font-medium text-stone-700 transition hover:border-stone-900 hover:text-stone-900">Go to Shortlist</a>
         {noticeEl}
       </>,
     )
@@ -128,15 +133,13 @@ export default function ProjectBar({
     return shell(
       <>
         <span className="text-[12px] font-medium text-[#b7410e]" role="alert">
-          {status === 'notfound' ? 'This project was not found. Choose another project.' : status === 'denied' ? 'This account cannot pick products for a project.' : 'Could not load this project. Nothing was changed.'}
+          {status === 'notfound' ? 'This project was not found.' : status === 'denied' ? 'This account cannot pick products for a project.' : 'Could not load this project. Nothing was changed.'}
         </span>
-        {menu}
         {status === 'error' ? (
           <button type="button" onClick={onRetry} className="rounded-full border border-[#e07a3a] px-3 py-1 text-[12px] font-medium text-[#b7410e] transition hover:bg-[#e07a3a] hover:text-white">
             Retry
           </button>
         ) : null}
-        {shortlistLink}
       </>,
       'warn',
     )
@@ -144,30 +147,20 @@ export default function ProjectBar({
   if (status === 'unpublished') {
     return shell(
       <>
-        <span className="text-[13px] font-semibold text-stone-900">{projectNo}</span>
-        {menu}
         <span className="text-[12px] font-medium text-[#b7410e]" role="status">
           Cyndi is preparing the list for {projectNo}. You can pick as soon as it is published.
         </span>
-        {shortlistLink}
       </>,
       'warn',
     )
   }
   return shell(
     <>
-      <ProjectHeaderBar
-        projectNo={projectNo}
-        title={ctx.title}
-        steps={ctx.steps}
-        backUrl={backUrl}
-        lead={<span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Adding to:</span>}
-      />
-      {menu}
+      <ProjectHeaderBar projectNo={projectNo} title={ctx.title} steps={ctx.steps} backUrl={backUrl} />
       {confirmed ? (
         <span className="rounded-full bg-[#fdf3ea] px-2.5 py-1 text-[11px] font-medium text-[#b7410e]" role="status">{CONFIRMED_TEXT}</span>
       ) : null}
-      {shortlistLink}
+      {actions}
       {noticeEl}
     </>,
   )

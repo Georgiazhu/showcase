@@ -31,3 +31,16 @@ export function PriceNotice() {
     </div>
   )
 }
+/** The category pills directly under the project cover (not sticky): jump links to the category sections. */
+export function CategoryPills({ categories = [] }) {
+  if (!categories.length) return null
+  return (
+    <nav className="pm-pills" aria-label="Categories">
+      <ul className="mx-auto flex max-w-[1400px] flex-wrap gap-2 px-5 pt-4 lg:px-10">
+        {categories.map((c) => (
+          <li key={c.id}><a href={`#${c.id}`} className="pm-pill">{c.name}</a></li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

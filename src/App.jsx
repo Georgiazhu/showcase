@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ShowcaseNav from './components/ShowcaseNav.jsx'
 import ShowcaseHeader from './components/ShowcaseHeader.jsx'
-import ProjectHero, { PriceNotice } from './components/ProjectHero.jsx'
+import ProjectHero, { CategoryPills, PriceNotice } from './components/ProjectHero.jsx'
 import ProductCard from './components/ProductCard.jsx'
 import CompactProductCard from './components/CompactProductCard.jsx'
 import GalleryModal from './components/GalleryModal.jsx'
@@ -734,8 +734,7 @@ export default function App() {
         }}
         currentView={view}
         canOrder={canOrder}
-        search={projectNo && projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
-        shortlist={projectNo && projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setPanel({ type: 'shortlist' }) } : null}
+        projectMode={!!projectNo}
       >
         {/* The current project bar (editors), or a slim project line when a project filter is in use. Rides with the sticky header. */}
         {view === 'catalogue' && (
@@ -746,7 +745,8 @@ export default function App() {
             projectNo={projectNo}
             pickable={pickable}
             notice={notice}
-            canViewShortlist={can('shortlist.view')}
+            search={projectNo && projectCtx?.status === 'ready' ? { value: query, onChange: setQuery } : null}
+            shortlist={projectNo && projectCtx?.status === 'ready' ? { count: Object.keys(lineMap).length, onOpen: () => setPanel({ type: 'shortlist' }) } : null}
             onChoose={chooseProject}
             onMenuOpen={refreshPickable}
             onRetry={() => loadProjectCtx(projectNo, caps)}
@@ -799,7 +799,10 @@ export default function App() {
       ) : (
         <>
           {projectNo && projectCtx?.status === 'ready' ? (
-            <ProjectHero title={projectCtx.title} projectNo={projectNo} company={projectCtx.company} stats={heroStats} />
+            <>
+              <ProjectHero title={projectCtx.title} projectNo={projectNo} company={projectCtx.company} stats={heroStats} />
+              <CategoryPills categories={categories} />
+            </>
           ) : (
             <ShowcaseHeader
               meta={meta}
@@ -835,7 +838,7 @@ export default function App() {
               <p className="pt-14 text-center text-sm text-stone-500">Cyndi has not added products to this Showcase yet.</p>
             )}
             {categories.map((category) => (
-              <section key={category.id} id={category.id} className="scroll-mt-32 pt-14">
+              <section key={category.id} id={category.id} className="scroll-mt-32 pt-10">
                 <div className="quote-header-wrapper flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h2>{category.name}</h2>
                   <span className="rounded-full bg-stone-200/70 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-stone-600">

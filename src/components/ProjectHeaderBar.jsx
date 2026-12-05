@@ -1,6 +1,6 @@
 import { backToProjectUrl } from '../data/selection.js'
 /**
- * The project header bar of the Showcase in project mode: "← Back to PRJ-..", the project title and number, and a small read-only copy of the
+ * The left part of the one project bar of the Showcase in project mode: "← PRJ-.." (back to the Portal), the project title (truncated), and a small read-only copy of the
  * Portal's stepper (six dots on a line: done green, your turn amber, with Cyndi blue, the rest grey). Nothing here is clickable but the link.
  * steps = [{ key, label, state }] (state: done | current | waiting | locked | unavailable) or null.
  */
@@ -29,11 +29,10 @@ export function MiniStepper({ steps }) {
 export default function ProjectHeaderBar({ projectNo, title, steps, backUrl, lead = null }) {
   return (
     <div className="pm-headbar" data-project-header>
-      <a href={backUrl || backToProjectUrl(projectNo)} className="pm-back">← Back to {projectNo}</a>
+      <a href={backUrl || backToProjectUrl(projectNo)} className="pm-back" aria-label={`Back to ${projectNo}`}>← {projectNo}</a>
       <div className="pm-headtitle">
         {lead}
-        <span className="pm-headname">{title || projectNo}</span>
-        <span className="pm-headno">{projectNo}</span>
+        <span className="pm-headname" title={title || projectNo}>{title || projectNo}</span>
       </div>
       <MiniStepper steps={steps} />
     </div>

@@ -21,8 +21,7 @@ export default function ShowcaseNav({
   onOpenOrders,
   currentView = 'catalogue',
   canOrder = true,
-  shortlist = null,
-  search = null,
+  projectMode = false,
   children = null,
 }) {
   const [open, setOpen] = useState(false)
@@ -63,7 +62,7 @@ export default function ShowcaseNav({
 
       {/* Row 2 — category directory, full width, scrolls sideways.
           Hidden on the cart, order and orders views, which have their own structure. */}
-      {currentView === 'catalogue' && (
+      {currentView === 'catalogue' && !projectMode && (
       <div className="sc-catrow border-b border-stone-200/80 bg-[#f2efe9]">
         <nav className="mx-auto max-w-[1400px] px-5 lg:px-10">
           <ul
@@ -89,26 +88,6 @@ export default function ShowcaseNav({
                 </li>
               )
             })}
-            {search && (
-            <li className="ml-auto shrink-0 pl-4">
-              <input
-                type="search"
-                value={search.value}
-                onChange={(e) => search.onChange(e.target.value)}
-                placeholder="Search products"
-                aria-label="Search products"
-                className="sc-search w-44 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-[12px] text-stone-900 sm:w-56"
-              />
-            </li>
-            )}
-            {shortlist && (
-            <li className={`${search ? '' : 'ml-auto '}flex shrink-0 items-center gap-2 pl-4`}>
-              <button type="button" onClick={shortlist.onOpen}
-                className="sc-shortlist-btn rounded-full bg-[#C4763B] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#A85E2C]">
-                Shortlist ({shortlist.count})
-              </button>
-            </li>
-            )}
             {canOrder && (
             <li className="ml-auto flex shrink-0 items-center gap-2 pl-4">
               <button type="button" onClick={onOpenOrders}
@@ -127,7 +106,7 @@ export default function ShowcaseNav({
       </div>
       )}
 
-      {currentView === 'catalogue' && open && (
+      {currentView === 'catalogue' && !projectMode && open && (
         <div className="border-b border-stone-200 bg-white px-5 py-3 lg:hidden">
           <ul className="space-y-1">
             {categories.map((c) => (
