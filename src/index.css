@@ -161,7 +161,7 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm .sc-catrow { background-color: #fff; border-color: #e7e9ee; }
 .pm .sc-chip[class*="bg-stone-900"] { background-color: #111418; color: #fff; }
 .pm .sc-search { border-color: #d9dce3; }
-.pm .sc-search:focus-visible, .pm .sc-chip:focus-visible, .pm .pick-btn:focus-visible, .pm button:focus-visible, .pm a:focus-visible, .pm input:focus-visible, .pm select:focus-visible {
+.pm .sc-search:focus-visible, .pm .sc-chip:focus-visible, .pm button:focus-visible, .pm a:focus-visible, .pm input:focus-visible, .pm select:focus-visible, .pm textarea:focus-visible {
   outline: 2px solid #111418;
   outline-offset: 2px;
 }
@@ -180,11 +180,6 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm [class*="bg-[#b7410e]"] { background-color: #b42318; }
 .pm .sc-reason { color: #b45309; }
 /* buttons: primary = ink pill, secondary = white pill with a hairline */
-.pm .pick-btn { border-color: #111418; color: #111418; background-color: #fff; font-size: 11.5px; padding: 6px 14px; }
-.pm .pick-btn:hover:not(:disabled) { background-color: #111418; color: #fff; }
-.pm .pick-btn.pick-on { background-color: #111418; color: #fff; }
-.pm .pick-btn.pick-on:hover:not(:disabled) { background-color: #2b3038; }
-.pm .pick-btn:disabled { border-color: #d9dce3; color: #9ca3af; background-color: #fff; }
 .pm .sc-shortlist-btn, .pm .sc-primary { background-color: #111418; color: #fff; }
 .pm .sc-shortlist-btn:hover, .pm .sc-primary:hover { background-color: #2b3038; }
 .pm .sc-toast { background-color: #111418; }
@@ -250,3 +245,26 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm footer { background-color: #f1f3f6; border-color: #e7e9ee; }
 .pm .quote-name-text, .pm h4 { color: #111418; }
 .pm .bg-white\/70 { background-color: #fff; }
+/* ======== Project mode: product cards with one button, and the add / edit drawer ======== */
+.pm .pc-card .quote-detail-content { padding: 12px; }
+.pm .pc-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pm .pc-btn { border: 1px solid transparent; cursor: pointer; }
+.pm .pc-btn-add { background-color: #111418; border-color: #111418; color: #fff; }
+.pm .pc-btn-add:hover { background-color: #2b3038; }
+.pm .pc-btn-on { background-color: #fff; border-color: #15803d; color: #15803d; }
+.pm .pc-btn-on:hover { background-color: #ecfdf3; }
+.pm .pc-btn-view { background-color: #fff; border-color: #d9dce3; color: #111418; }
+.pm .pc-btn-view:hover { border-color: #111418; }
+.pm .pc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.pm .sc-secondary { background-color: #fff; border-color: #d9dce3; color: #111418; }
+.pm .sc-secondary:hover:not(:disabled) { border-color: #111418; }
+.pm .sc-matrix th, .pm .sc-matrix td { border-color: #eef0f3; }
+.pm .sc-qty { border-color: #d9dce3; }
+.pm .sc-qty[aria-invalid="true"] { border-color: #b42318; }
+.pm .sc-moq { background-color: #fff7e6; color: #b45309; }
+.pm .sc-changes li { background-color: #f9fafb; }
+.pm .sc-done p { color: #15803d; }
+.pm .sc-error { background-color: #fef3f2; color: #b42318; }
+.pm .sc-note { border-color: #d9dce3; }
+.pm .sc-danger { background-color: #b42318; }
+.pm .sc-danger:hover { background-color: #912018; }

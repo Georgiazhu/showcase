@@ -45,33 +45,6 @@ export function backToShortlistUrl(projectNo) {
 export function backToProjectUrl(projectNo) {
   return `${PORTAL_PROJECT}${encodeURIComponent(projectNo)}`
 }
-/**
- * The colour, size and quantity set on a product card before "Add to shortlist", as the add operation needs them.
- * `item` is the project's Showcase entry (colours with ids, sizes). `catalogueColor` is the swatch active on the card (matched by id,
- * then by name). Whatever was not chosen takes the product's first colour / first size (the same defaults as a plain add); a product
- * without colours or sizes sends none; no quantity means 1. Returns { colorId?, size?, qty } or { error: 'COLOUR' | 'SIZE' | 'QTY' }.
- */
-export function variantFromChoice(item, { colorIndex = null, catalogueColor = null, size = '', qty = '' } = {}) {
-  const colors = Array.isArray(item?.colors) ? item.colors.filter((c) => c && typeof c.id === 'string' && c.id) : []
-  const sizes = Array.isArray(item?.sizes) ? item.sizes.filter((s) => typeof s === 'string' && s) : []
-  const out = {}
-  if (colors.length) {
-    let c = null
-    if (colorIndex !== null && colorIndex !== undefined) {
-      c = (catalogueColor?.id && colors.find((x) => x.id === catalogueColor.id)) || (catalogueColor?.name && colors.find((x) => x.name === catalogueColor.name)) || null
-      if (!c) return { error: 'COLOUR' }
-    }
-    out.colorId = (c || colors[0]).id
-  }
-  if (sizes.length) {
-    if (size && !sizes.includes(size)) return { error: 'SIZE' }
-    out.size = size || sizes[0]
-  }
-  const n = qty === '' || qty === null || qty === undefined ? 1 : Number(qty)
-  if (!Number.isInteger(n) || n < 1 || n > 100000) return { error: 'QTY' }
-  out.qty = n
-  return out
-}
 async function readJson(res) {
   return res.json().catch(() => ({}))
 }

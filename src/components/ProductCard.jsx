@@ -2,7 +2,6 @@ import { useState } from 'react'
 import AddToCartDialog from './AddToCartDialog.jsx'
 import ColorSwatches from './ColorSwatches.jsx'
 import PickButton from './PickButton.jsx'
-import VariantFields from './VariantFields.jsx'
 import ProductImage from './ProductImage.jsx'
 import { currencySymbol, formatAmount } from '../data/currency.js'
 import { productOutOfStock } from '../data/stock.js'
@@ -19,9 +18,6 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
   // swatches can share a name.
   const [activeIndex, setActiveIndex] = useState(null)
   const [adding, setAdding] = useState(false)
-  // Project picking: a size and quantity set on the card (the active swatch is the colour). Nothing set = the product is added on its own.
-  const [size, setSize] = useState('')
-  const [qty, setQty] = useState('')
 
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
   const colorImages = product.colors?.[activeIndex]?.image
@@ -30,8 +26,6 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
   const symbol = currencySymbol(product.currency)
   const pricing = product.pricing || []
   const outOfStock = productOutOfStock(product)
-  const variant = pick?.mode === 'add' && pick.options && (activeIndex !== null || size || qty !== '') ? { colorIndex: activeIndex, catalogueColor: activeIndex !== null ? product.colors?.[activeIndex] : null, size, qty } : null
-  const resetVariant = () => { setActiveIndex(null); setSize(''); setQty('') }
 
   return (
     <div className="quote-detail-wrapper mb-10">
@@ -80,7 +74,7 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
                 Add to cart
               </button>
               )}
-              {pick && <PickButton pick={pick} variant={variant} onDone={resetVariant} />}
+              {pick && <PickButton pick={pick} />}
             </div>
           </div>
           )}
@@ -140,7 +134,6 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
             activeIndex={activeIndex}
             onSelect={(c, i) => setActiveIndex(i === activeIndex ? null : i)}
           />
-          <VariantFields pick={pick} colorName={activeIndex !== null ? product.colors?.[activeIndex]?.name : ''} size={size} onSize={setSize} qty={qty} onQty={setQty} />
 
           {(() => {
             // sizeChart may be an array (normal) or a single URL (legacy rows).

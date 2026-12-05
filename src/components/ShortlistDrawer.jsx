@@ -56,9 +56,11 @@ export function sheetTotals(sheet, showPrice) {
 export default function ShortlistDrawer({ projectNo, title, sheet, editable, canSubmit, reason, showPrice, busy, onQty, onRemove, onClose }) {
   const closeRef = useRef(null)
   const boxRef = useRef(null)
+  const closeFn = useRef(onClose)
+  closeFn.current = onClose // the page re-renders now and then; focus must not jump back to the close button
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') closeFn.current()
       if (e.key === 'Tab' && boxRef.current) {
         const f = [...boxRef.current.querySelectorAll('button:not([disabled]), a[href], input:not([disabled])')]
         if (!f.length) return
@@ -71,7 +73,7 @@ export default function ShortlistDrawer({ projectNo, title, sheet, editable, can
     document.addEventListener('keydown', onKey)
     closeRef.current?.focus()
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
   const lines = Array.isArray(sheet?.lines) ? sheet.lines : []
   const t = sheetTotals(sheet, showPrice)
   const variant = (l) => [l.colorName, l.size].filter(Boolean).join(' · ')

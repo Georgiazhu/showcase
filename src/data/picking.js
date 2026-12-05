@@ -111,6 +111,11 @@ export async function addProduct(projectNo, { productId, revision, hidden }) {
   if (isHiddenProduct({ hidden })) throw Object.assign(new Error('This product is not offered'), { code: 'NOT_IN_SHOWCASE', status: 409 })
   return putOps(projectNo, [{ op: 'add', productId, useDefaults: true }], revision)
 }
+/** Sends a list of line operations (add / update / remove) in ONE request with the draft's revision. Answer: { sheet, ... }; throws the apiError. */
+export async function applyOps(projectNo, ops, revision) {
+  if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw Object.assign(new Error('Invalid changes'), { code: 'INVALID_INPUT', status: 400 })
+  return putOps(projectNo, ops, revision)
+}
 /** Sets the quantity of one line (the line keeps its colour, size and note). Answer: { sheet, ... }. */
 export async function setLineQty(projectNo, lineNo, qty, revision) {
   if (!Number.isInteger(lineNo) || lineNo < 1 || !Number.isInteger(qty) || qty < 1 || qty > 100000) throw Object.assign(new Error('Invalid quantity'), { code: 'INVALID_INPUT', status: 400 })
