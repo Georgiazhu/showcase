@@ -23,6 +23,80 @@ import {
   linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, applyOps, setLineQty, storeProject,
 } from './data/picking.js'
 
+const DEFAULT_DISCLAIMER = 'All prices are indicative unit pricing in USD, of China VAT, excluding destination country taxes and duties, at stated MOQ. Production lead times are estimates in working days and exclude artwork approval, sampling and freight. Pricing and availability are subject to change without notice. For brand-sourced goods, quotations may fluctuate depending on the actual sourcing location, and we will adopt the globally tax-optimized solution. Our workflow: confirm products → finalize artwork → HRT approves samples → arrange production, with online ordering & inventory portal launched in parallel → warehouse intake inspection and issue inspection report.'
+
+function NoteCard({ title, children }) {
+  return (
+    <div className="rounded-xl border border-stone-200/80 bg-white/85 p-5 shadow-[0_2px_12px_rgba(15,31,58,0.04)]">
+      <div className="mb-2.5 flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#e07a3a]" />
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-700">{title}</h3>
+      </div>
+      <p className="text-[12px] leading-[1.75] text-stone-500">{children}</p>
+    </div>
+  )
+}
+
+function CatalogNotes({ text }) {
+  const source = String(text || DEFAULT_DISCLAIMER)
+  const [notesRaw, workflowRaw] = source.split(/Our workflow:\s*/i)
+  const isDefault = source === DEFAULT_DISCLAIMER
+  const cards = isDefault
+    ? [
+        { title: 'Price basis', text: 'All prices are indicative unit pricing in USD, of China VAT, excluding destination country taxes and duties, at stated MOQ.' },
+        { title: 'Lead time', text: 'Production lead times are estimates in working days and exclude artwork approval, sampling and freight.' },
+        { title: 'Sourcing & availability', text: 'Pricing and availability are subject to change without notice. For brand-sourced goods, quotations may fluctuate depending on the actual sourcing location, and we will adopt the globally tax-optimized solution.' },
+      ]
+    : [{ title: 'Pricing & ordering notes', text: notesRaw.trim() }]
+  const workflowSteps = workflowRaw
+    ? workflowRaw.split('→').map((s) => s.trim()).filter(Boolean)
+    : []
+
+  return (
+    <section className="border-t border-stone-200/80 bg-[#f4f0e9]">
+      <div className="mx-auto max-w-[1400px] px-5 py-12 lg:px-10">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e07a3a]/12 text-[#b7410e]">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M12 11v5M12 7.6v.4" />
+              </svg>
+            </span>
+            <div>
+              <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-stone-800">Pricing &amp; Ordering Notes</h2>
+              <p className="mt-1 text-[12px] text-stone-500">Please read before requesting a quotation</p>
+            </div>
+          </div>
+
+          <div className={cards.length === 1 ? 'grid gap-4' : 'grid gap-4 md:grid-cols-3'}>
+            {cards.map((card) => <NoteCard key={card.title} title={card.title}>{card.text}</NoteCard>)}
+          </div>
+
+          {workflowSteps.length > 0 && (
+            <div className="mt-4 rounded-xl border border-stone-200/80 bg-white/85 p-5 shadow-[0_2px_12px_rgba(15,31,58,0.04)]">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-700">Our workflow</h3>
+              <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-3">
+                {workflowSteps.map((step, i) => (
+                  <li key={step} className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0f1f3a] text-[10px] font-bold text-white">
+                      {i + 1}
+                    </span>
+                    <span className="rounded-lg bg-stone-50 px-3 py-2 text-[12px] leading-snug text-stone-600">
+                      {step.charAt(0).toUpperCase() + step.slice(1)}
+                    </span>
+                    {i < workflowSteps.length - 1 && <span className="text-stone-300">→</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [gallery, setGallery] = useState({ images: [], index: null, title: '' })
   const [data, setData] = useState(null)
@@ -658,26 +732,8 @@ export default function App() {
             <CatalogHeader productCount={totalProducts} categoryCount={categories.length} editor={editor} invalidLink={params.invalid} />
           )}
 
-          {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
+          {/* Project-mode only: the short price note stays near the project hero. The full catalog disclaimer is at the bottom. */}
           {projectNo && projectCtx?.status === 'ready' && canSeePrice && <PriceNotice />}
-          {canSeePrice && !(projectNo && projectCtx?.status === 'ready') && (
-          <div className="bg-[#faf9f6]">
-            <div className="mx-auto max-w-[1400px] px-5 pb-2 lg:px-10">
-              <div className="mx-auto flex max-w-3xl items-start gap-3.5 rounded-xl border border-stone-200 bg-white/70 px-5 py-4">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e07a3a]/12 text-[#b7410e]">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <circle cx="12" cy="12" r="9.5" />
-                    <path d="M12 11v5M12 7.6v.4" />
-                  </svg>
-                </span>
-                <p className="disclaimer text-[12px] leading-relaxed text-stone-500">
-                  {meta?.disclaimer ||
-                    'All prices are indicative unit pricing in USD, of China VAT, excluding destination country taxes and duties, at stated MOQ. Production lead times are estimates in working days and exclude artwork approval, sampling and freight. Pricing and availability are subject to change without notice. For brand-sourced goods, quotations may fluctuate depending on the actual sourcing location, and we will adopt the globally tax-optimized solution. Our workflow: confirm products → finalize artwork → HRT approves samples → arrange production, with online ordering & inventory portal launched in parallel → warehouse intake inspection and issue inspection report.'}
-                </p>
-              </div>
-            </div>
-          </div>
-          )}
           {/* Products — Kotis .showcase-products-wrapper */}
           <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
             {projectCtx?.status === 'ready' && !categories.length && (
@@ -721,6 +777,11 @@ export default function App() {
               </section>
             ))}
           </div>
+
+          {/* Full pricing / workflow disclaimer — catalog only, below every product */}
+          {canSeePrice && !(projectNo && projectCtx?.status === 'ready') && (
+            <CatalogNotes text={meta?.disclaimer} />
+          )}
         </>
       )}
 
