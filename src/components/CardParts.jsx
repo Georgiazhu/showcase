@@ -4,8 +4,8 @@ import { currencySymbol, formatAmount } from '../data/currency.js'
  * Small parts that keep a product card compact. Nothing is removed from the page: long text is clamped (the full text stays in the page for
  * screen readers) and the rest sits behind a toggle.
  */
-/** A paragraph clamped to 3 lines; "View more" / "View less" only when the text really overflows. */
-export function ClampedText({ text, className = '' }) {
+/** The description and the feature bullets as ONE block of at most 5 lines; "View more" / "View less" only when the content really overflows. The full text stays in the page. */
+export function DescriptionBlock({ description = '', features = [] }) {
   const ref = useRef(null)
   const [open, setOpen] = useState(false)
   const [overflows, setOverflows] = useState(false)
@@ -18,36 +18,26 @@ export function ClampedText({ text, className = '' }) {
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [text, open])
+  }, [description, features, open])
+  if (!description && !features.length) return null
   return (
-    <div className={className}>
-      <p ref={ref} className={`sc-clamp text-[12px] leading-relaxed text-stone-600 ${open ? '' : 'sc-clamp-3'}`}>{text}</p>
+    <div className="mt-1.5">
+      <div ref={ref} className={`sc-desc text-[12px] text-stone-600 ${open ? '' : 'sc-desc-clamp'}`}>
+        {description && <p>{description}</p>}
+        {features.length > 0 && (
+          <ul>
+            {features.map((f, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="sc-bullet mt-[8px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#e07a3a]" aria-hidden="true" />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {(overflows || open) && (
         <button type="button" className="sc-more mt-0.5 text-[11px] font-medium text-[#b7410e] underline underline-offset-2" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'View less' : 'View more'}
-        </button>
-      )}
-    </div>
-  )
-}
-/** The feature bullets: the first 3, then "View N more"; the hidden ones stay readable for screen readers. */
-export function FeatureList({ features = [], limit = 3 }) {
-  const [open, setOpen] = useState(false)
-  if (!features.length) return null
-  const extra = features.length - limit
-  return (
-    <div className="mt-2">
-      <ul className="space-y-0.5">
-        {features.map((f, i) => (
-          <li key={i} className={`flex gap-2 text-[12px] leading-snug text-stone-600 ${i >= limit && !open ? 'sr-only' : ''}`}>
-            <span className="mt-[6px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#e07a3a]" aria-hidden="true" />
-            <span>{f}</span>
-          </li>
-        ))}
-      </ul>
-      {extra > 0 && (
-        <button type="button" className="sc-more mt-0.5 text-[11px] font-medium text-[#b7410e] underline underline-offset-2" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'View less' : `View ${extra} more`}
         </button>
       )}
     </div>

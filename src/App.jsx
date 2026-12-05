@@ -687,13 +687,14 @@ export default function App() {
   const draftLines = Array.isArray(projectCtx?.sheet?.lines) ? projectCtx.sheet.lines : []
   const draftProducts = new Set(draftLines.map((l) => l.productId)).size
   const draftPcs = draftLines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0)
-  const heroStats = [
-    { label: 'Delivery target', value: projectCtx?.neededBy || '' },
-    { label: 'Products in this showcase', value: String(totalProducts) },
-    { label: 'Categories', value: String(categories.length) },
-    { label: 'Your Shortlist', value: `${draftProducts} ${draftProducts === 1 ? 'product' : 'products'} · ${draftPcs} pcs` },
-    { label: 'Curated by Cyndi', value: projectCtx?.publishedAt ? String(projectCtx.publishedAt).slice(0, 10) : '' },
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+  const summaryLeft = [
+    plural(totalProducts, 'product'),
+    `${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`,
+    projectCtx?.neededBy ? `Delivery target ${projectCtx.neededBy}` : '',
+    projectCtx?.publishedAt ? `Curated by Cyndi ${String(projectCtx.publishedAt).slice(0, 10)}` : '',
   ]
+  const summaryRight = draftProducts > 0 ? `Your Shortlist: ${plural(draftProducts, 'product')} · ${draftPcs.toLocaleString('en-US')} pcs` : ''
   // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
   const pickFor = (product) => {
     if (projectNo) {
@@ -800,7 +801,7 @@ export default function App() {
         <>
           {projectNo && projectCtx?.status === 'ready' ? (
             <>
-              <ProjectHero title={projectCtx.title} projectNo={projectNo} company={projectCtx.company} stats={heroStats} />
+              <ProjectHero left={summaryLeft} right={summaryRight} />
               <CategoryPills categories={categories} />
             </>
           ) : (
