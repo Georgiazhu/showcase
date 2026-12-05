@@ -14,7 +14,7 @@ import { productOutOfStock } from '../data/stock.js'
  */
 // canOrder comes from the signed-in role and defaults to true so older callers keep working.
 // pick = { mode: 'add'|'disabled', added, busy, disabledText, onToggle } for the project picking button; absent = no button (browse only).
-export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQtyFor, canOrder = true, pick }) {
+export default function ProductCard({ product, onOpenGallery, onOpenDetail, onAddToCart, cartQtyFor, canOrder = true, pick }) {
   // Identify the selected swatch by index: names may be blank, and two
   // swatches can share a name.
   const [activeIndex, setActiveIndex] = useState(null)
@@ -30,6 +30,8 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
   const symbol = currencySymbol(product.currency)
   const pricing = product.pricing || []
   const outOfStock = productOutOfStock(product)
+  // The image opens the photographs; a product without any opens its detail view instead (never a click that does nothing).
+  const openImage = () => (gallery.length ? onOpenGallery?.(gallery, 0) : onOpenDetail?.())
   const variant = pick?.mode === 'add' && pick.options && (activeIndex !== null || size || qty !== '') ? { colorIndex: activeIndex, catalogueColor: activeIndex !== null ? product.colors?.[activeIndex] : null, size, qty } : null
   const resetVariant = () => { setActiveIndex(null); setSize(''); setQty('') }
 
@@ -41,14 +43,14 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
             <button
               type="button"
-              onClick={() => onOpenGallery?.(gallery, 0)}
+              onClick={openImage}
               className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]"
               aria-label={`View ${product.name} images`}
             >
               <ProductImage
                 src={mainImage}
                 alt={product.name}
-                onClick={() => onOpenGallery?.(gallery, 0)}
+                onClick={openImage}
               />
             </button>
             {outOfStock && (
@@ -89,7 +91,13 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
         {/* Details */}
         <div className="quote-details detail_view">
           <h5 className="quote-name-text mt-4 text-[15px] font-bold leading-snug text-stone-900">
-            {product.name}
+            {onOpenDetail ? (
+              <button type="button" onClick={onOpenDetail} className="sc-name-btn text-left font-bold hover:underline hover:underline-offset-2" aria-label={`Open details of ${product.name}`}>
+                {product.name}
+              </button>
+            ) : (
+              product.name
+            )}
           </h5>
           <p className="quote-id-text text-[10px] text-stone-400">{product.sku}</p>
 

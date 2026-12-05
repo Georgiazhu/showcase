@@ -11,7 +11,7 @@ import { currencySymbol, formatAmount } from '../data/currency.js'
  * Description, features, materials, spec and price-notes are intentionally omitted.
  * Shares ProductImage / ColorSwatches / quantity-table styling with ProductCard.
  */
-export default function CompactProductCard({ product, onOpenGallery, pick }) {
+export default function CompactProductCard({ product, onOpenGallery, onOpenDetail, pick }) {
   const [activeIndex, setActiveIndex] = useState(null)
   const [size, setSize] = useState('')
   const [qty, setQty] = useState('')
@@ -36,7 +36,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
             <button
               type="button"
-              onClick={() => onOpenGallery?.(gallery, 0)}
+              onClick={() => (gallery.length ? onOpenGallery?.(gallery, 0) : onOpenDetail?.())}
               className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-[#f2efe9]"
               aria-label={`View ${product.name} images`}
             >
@@ -57,7 +57,13 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
 
         <div className="quote-details detail_view">
           <h5 className="quote-name-text mt-2 text-[13px] font-bold leading-snug text-stone-900">
-            {product.name}
+            {onOpenDetail ? (
+              <button type="button" onClick={onOpenDetail} className="sc-name-btn text-left font-bold hover:underline hover:underline-offset-2" aria-label={`Open details of ${product.name}`}>
+                {product.name}
+              </button>
+            ) : (
+              product.name
+            )}
           </h5>
 
           {(product.moq || product.leadTime) && (
