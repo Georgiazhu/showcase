@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ShowcaseNav from './components/ShowcaseNav.jsx'
 import ShowcaseHeader from './components/ShowcaseHeader.jsx'
+import ProjectHero, { PriceNotice } from './components/ProjectHero.jsx'
 import ProductCard from './components/ProductCard.jsx'
 import CompactProductCard from './components/CompactProductCard.jsx'
 import GalleryModal from './components/GalleryModal.jsx'
@@ -93,7 +94,7 @@ export default function App() {
         if (e?.authRequired) throw e // any other failure: the status and revision from the Showcase answer are enough
       }
       apply({
-        status: 'ready', projectNo: no, title: String(sc.project?.title || no), items: Array.isArray(sc.items) ? sc.items : [], sheet, steps: overview?.steps || null,
+        status: 'ready', projectNo: no, title: String(sc.project?.title || no), items: Array.isArray(sc.items) ? sc.items : [], sheet, steps: overview?.steps || null, company: overview?.company || '', neededBy: overview?.neededBy || '', publishedAt: sc.showcase?.publishedAt || '',
       })
     } catch (e) {
       if (e?.authRequired) handleAuthLost()
@@ -707,6 +708,17 @@ export default function App() {
 
   const canOrder = can('order.place') && !projectNo
   const canSeePrice = can('price.view')
+  // The project cover's tiles: its own numbers, from the project's curated list and the draft sheet.
+  const draftLines = Array.isArray(projectCtx?.sheet?.lines) ? projectCtx.sheet.lines : []
+  const draftProducts = new Set(draftLines.map((l) => l.productId)).size
+  const draftPcs = draftLines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0)
+  const heroStats = [
+    { label: 'Delivery target', value: projectCtx?.neededBy || '' },
+    { label: 'Products in this showcase', value: String(totalProducts) },
+    { label: 'Categories', value: String(categories.length) },
+    { label: 'Your Shortlist', value: `${draftProducts} ${draftProducts === 1 ? 'product' : 'products'} · ${draftPcs} pcs` },
+    { label: 'Curated by Cyndi', value: projectCtx?.publishedAt ? String(projectCtx.publishedAt).slice(0, 10) : '' },
+  ]
   // The picking button of a card: editors only. No project: Add opens the project picker; confirmed sheet: disabled with the reason.
   const pickFor = (product) => {
     if (!editor) return undefined
@@ -730,6 +742,7 @@ export default function App() {
       <ShowcaseNav
         categories={categories}
         user={user}
+        caps={caps}
         onLogout={handleLogout}
         cartCount={cartCount}
         cartUnits={cartUnits}
@@ -808,15 +821,20 @@ export default function App() {
         />
       ) : (
         <>
-          <ShowcaseHeader
-            meta={meta}
-            productCount={totalProducts}
-            categoryCount={categories.length}
-            imageCount={imageCount}
-          />
+          {projectNo && projectCtx?.status === 'ready' ? (
+            <ProjectHero title={projectCtx.title} projectNo={projectNo} company={projectCtx.company} stats={heroStats} />
+          ) : (
+            <ShowcaseHeader
+              meta={meta}
+              productCount={totalProducts}
+              categoryCount={categories.length}
+              imageCount={imageCount}
+            />
+          )}
 
           {/* Disclaimer — a centred callout card rather than a full-bleed white bar (it is about prices, so only roles that see prices) */}
-          {canSeePrice && (
+          {projectNo && projectCtx?.status === 'ready' && canSeePrice && <PriceNotice />}
+          {canSeePrice && !(projectNo && projectCtx?.status === 'ready') && (
           <div className="bg-[#faf9f6]">
             <div className="mx-auto max-w-[1400px] px-5 pb-2 lg:px-10">
               <div className="mx-auto flex max-w-3xl items-start gap-3.5 rounded-xl border border-stone-200 bg-white/70 px-5 py-4">

@@ -103,7 +103,7 @@ export async function fetchProjectOverview(projectNo) {
     const steps = Array.isArray(data?.project?.steps)
       ? data.project.steps.filter((x) => x && typeof x.key === 'string').map((x) => ({ key: x.key, label: String(x.label || x.key), state: String(x.state || '') }))
       : []
-    return steps.length ? { title: String(data.project.title || ''), steps } : null
+    return steps.length ? { title: String(data.project.title || ''), company: String(data.project.company || ''), neededBy: data.project.neededBy ? String(data.project.neededBy) : '', steps } : null
   } catch (e) {
     if (e?.authRequired) throw e
     return null

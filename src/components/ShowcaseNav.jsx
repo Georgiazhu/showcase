@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import PortalNav from './PortalNav.jsx'
 
 /**
  * Showcase navigation — Cyndi brand header.
@@ -12,6 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 export default function ShowcaseNav({
   categories = [],
   user = null,
+  caps = [],
   onLogout,
   cartCount = 0,
   cartUnits = 0,
@@ -57,36 +59,7 @@ export default function ShowcaseNav({
 
   return (
     <header className="sticky top-0 z-50">
-      {/* Row 1 — the same portal header used by the client dashboard. */}
-      <div className="border-b border-[#E7E3DC] bg-white">
-        <div className="mx-auto flex h-[60px] max-w-[1400px] items-center gap-10 px-8">
-          <a href="/portal/dashboard/" className="flex shrink-0 items-center gap-[7px]" aria-label="Cyndi Global portal">
-            <img src="/cyndi-logo-mark-v5.png" alt="Cyndi" className="block h-7 w-auto" />
-            <img src="/cyndi-logo-word-v5.png" alt="Cyndiglobal" className="block h-7 w-auto" />
-          </a>
-          <nav className="flex h-full items-center gap-[26px] overflow-x-auto whitespace-nowrap">
-            {[['Projects', '/portal/dashboard/'], ['Purchase Orders', '/portal/dashboard/?view=purchase-orders'], ['Showcase', '/showcase/'], ['Requisitions', '/portal/dashboard/?view=requisitions'], ['Inventory', '/portal/dashboard/?view=inventory']].map(([label, href]) => (
-              <a key={label} href={href}
-                className={`flex h-full items-center border-b-2 text-[13px] font-medium text-[#0f1f3a] transition-colors ${label === 'Showcase' ? 'border-[#C4763B]' : 'border-transparent hover:border-[#C4763B]'}`}>
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#8C7B66] text-[10px] font-bold text-white">
-              {((user?.displayName || user?.email || 'C').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')) || 'C'}
-            </span>
-            <span className="text-[10px] leading-[1.25] text-[#4A443E]">
-              {user?.displayName || user?.username || 'Client'}
-              <small className="block text-[9px] text-[#8C7B66]">{user?.email || ''}</small>
-              <button type="button" onClick={() => onLogout?.()}
-                className="text-[9px] text-[#0f1f3a] underline underline-offset-2">
-                Logout
-              </button>
-            </span>
-          </div>
-        </div>
-      </div>
+      <PortalNav caps={caps} user={user} onLogout={onLogout} />
 
       {/* Row 2 — category directory, full width, scrolls sideways.
           Hidden on the cart, order and orders views, which have their own structure. */}

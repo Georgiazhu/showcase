@@ -212,3 +212,41 @@ body:has(.pm) { background-color: #f6f7f9; }
   .pm .sc-catrow ul { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
   .pm .sc-catrow li.ml-auto { margin-left: 0; padding-left: 0; }
 }
+/* ======== The Portal's top navigation (every signed-in Showcase page): same items, line icons, ink text and thin ink underline ======== */
+.pn-bar { border-color: #e7e9ee; }
+.pn-nav { scrollbar-width: none; }
+.pn-nav::-webkit-scrollbar { display: none; }
+.pn-item { display: inline-flex; align-items: center; height: 100%; gap: 7px; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 500; color: #111418; text-decoration: none; transition: border-color 0.15s; }
+.pn-item:hover, .pn-item.pn-active { border-bottom-color: #111418; }
+.pn-item:focus-visible { outline: 2px solid #111418; outline-offset: -2px; }
+.pn-icon { flex: 0 0 15px; opacity: 0.7; }
+.pn-item:hover .pn-icon, .pn-item.pn-active .pn-icon { opacity: 1; }
+.pn-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #6b7280; color: #fff; font-size: 10.5px; font-weight: 700; }
+.pn-meta { font-size: 10.5px; line-height: 1.25; color: #374151; }
+.pn-meta small { display: block; color: #6b7280; font-size: 9.5px; }
+.pn-meta button { padding: 0; border: 0; background: none; font-size: 9.5px; color: #111418; text-decoration: underline; cursor: pointer; }
+@media (max-width: 760px) { .pn-bar > div { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 6px 14px; } .pn-nav { order: 3; width: 100%; height: 34px; gap: 18px; } }
+/* ======== Project mode: the project's own cover, the slim price notice, and the last old-style elements ======== */
+.pm .pm-hero { background: #fff; border-bottom: 1px solid #e7e9ee; }
+.pm .pm-eyebrow { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7280; }
+.pm .pm-hero-title { margin: 6px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.3px; color: #111418; }
+.pm .pm-hero-sub { margin: 2px 0 0; font-size: 13px; color: #6b7280; }
+.pm .pm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0 0; }
+.pm .pm-stat { background: #f9fafb; border: 1px solid #eef0f3; border-radius: 12px; padding: 10px 14px; }
+.pm .pm-stat dt { font-size: 11px; color: #6b7280; }
+.pm .pm-stat dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: #111418; }
+.pm .pm-notice { display: flex; align-items: center; gap: 8px; max-width: 1400px; margin: 0 auto; padding: 8px 20px; font-size: 12px; color: #6b7280; }
+@media (min-width: 1024px) { .pm .pm-notice { padding-left: 40px; padding-right: 40px; } }
+.pm .pm-notice svg { flex: 0 0 15px; opacity: 0.7; }
+.pm .sc-oos { display: inline-flex; align-items: center; gap: 5px; background: #fef3f2; color: #b42318; border: 1px solid #fecdca; box-shadow: none; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; padding: 2px 9px 2px 8px; }
+.pm .sc-oos::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pm .sc-noimg { background-color: #f3f4f6; color: #9ca3af; border: 1px solid #eef0f3; border-radius: 12px; }
+.pm .sc-noimg span { font-size: 12px; color: #6b7280; }
+.pm span[class*="bg-[#e07a3a]"] { background-color: #9ca3af; }
+.pm footer [class*="bg-[#e07a3a]"] { background-color: #111418; }
+.pm button[class*="text-[#b7410e]"], .pm a[class*="text-[#b7410e]"] { color: #111418; }
+.pm .sc-chip { color: #374151; }
+.pm .sc-chip:hover { background-color: #f1f3f6; color: #111418; }
+.pm footer { background-color: #f1f3f6; border-color: #e7e9ee; }
+.pm .quote-name-text, .pm h4 { color: #111418; }
+.pm .bg-white\/70 { background-color: #fff; }

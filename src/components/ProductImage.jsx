@@ -10,7 +10,7 @@ export default function ProductImage({ src, alt, onClick }) {
   if (!src || failed) {
     return (
       <div
-        className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400"
+        className="sc-noimg flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-[#f2efe9] text-stone-400"
         onClick={onClick}
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
@@ -25,7 +25,6 @@ export default function ProductImage({ src, alt, onClick }) {
         </svg>
         <span className="px-3 text-center text-[11px] leading-tight">
           Image pending
-          <span className="block text-[10px] text-stone-300">Image pending</span>
         </span>
       </div>
     )

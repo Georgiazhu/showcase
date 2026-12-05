@@ -52,7 +52,7 @@ export default function ProductCard({ product, onOpenGallery, onAddToCart, cartQ
               />
             </button>
             {outOfStock && (
-              <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#b7410e] shadow-sm">
+              <span className="sc-oos pointer-events-none absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#b7410e] shadow-sm">
                 Out of stock
               </span>
             )}
