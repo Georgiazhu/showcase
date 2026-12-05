@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import ColorSwatches from './ColorSwatches.jsx'
+import CardDetails from './CardDetails.jsx'
 import CardImage from './CardImage.jsx'
-import { currencySymbol, formatAmount } from '../data/currency.js'
 import { productOutOfStock } from '../data/stock.js'
 /**
  * The product card of the Showcase in project mode: the SAME information as the normal Showcase card (images, name, SKU, description, features,
@@ -21,7 +20,6 @@ export default function ProjectProductCard({ product, pick, onOpenGallery, canSe
   const colorImages = product.colors?.[activeIndex]?.image
   const mainImage = colorImages || product.image || gallery[0]
 
-  const symbol = currencySymbol(product.currency)
   const pricing = canSeePrice ? product.pricing || [] : []
   const open = () => pick?.onOpen?.()
   const readOnly = !pick || pick.mode !== 'add'
@@ -29,7 +27,7 @@ export default function ProjectProductCard({ product, pick, onOpenGallery, canSe
   const outOfStock = productOutOfStock(product)
 
   return (
-    <div className="quote-detail-wrapper pc-card mb-10">
+    <div className="quote-detail-wrapper pc-card sc-compact mb-4">
       <div className="quote-detail-content h-full rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,31,58,0.04)] transition hover:border-stone-300 hover:shadow-[0_10px_28px_rgba(15,31,58,0.08)]">
         {/* Thumbnail + Add to cart */}
         <div className="quote-thumbnail-container pb-2 text-center">
@@ -60,140 +58,7 @@ export default function ProjectProductCard({ product, pick, onOpenGallery, canSe
 
         </div>
         {/* Details */}
-        <div className="quote-details detail_view">
-          <h5 className="quote-name-text mt-4 text-[15px] font-bold leading-snug text-stone-900">
-            {product.name}
-          </h5>
-          <p className="quote-id-text text-[10px] text-stone-400">{product.sku}</p>
-
-          {product.description && (
-            <p className="mt-2 text-[13px] leading-relaxed text-stone-600">{product.description}</p>
-          )}
-
-          {product.features?.length > 0 && (
-            <ul className="mt-3 space-y-1">
-              {product.features.map((f, i) => (
-                <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-stone-600">
-                  <span className="mt-[7px] h-[3px] w-[3px] shrink-0 rounded-full bg-[#e07a3a]" />
-                  <span>{f}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {product.spec && (
-            <p className="mt-3 text-[12px] text-stone-500">
-              <span className="font-bold text-stone-700">Spec:</span> {product.spec}
-            </p>
-          )}
-
-          {(product.moq || product.leadTime) && (
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
-              {product.moq ? (
-                <p className="text-[12px] text-stone-500">
-                  <span className="font-bold text-stone-700">MOQ:</span> {product.moq} pcs
-                </p>
-              ) : null}
-              {product.leadTime ? (
-                <p className="text-[12px] text-stone-500">
-                  <span className="font-bold text-stone-700">Lead time:</span> {product.leadTime} days
-                </p>
-              ) : null}
-            </div>
-          )}
-
-          {product.materials && (
-            <p className="mt-3 text-[12px] text-stone-500">
-              <span className="font-bold text-stone-700">Materials:</span> {product.materials}
-            </p>
-          )}
-
-          <ColorSwatches
-            colors={product.colors}
-            activeIndex={activeIndex}
-            onSelect={(c, i) => setActiveIndex(i === activeIndex ? null : i)}
-          />
-
-          {(() => {
-            // sizeChart may be an array (normal) or a single URL (legacy rows).
-            const charts = Array.isArray(product.sizeChart)
-              ? product.sizeChart.filter(Boolean)
-              : product.sizeChart
-                ? [product.sizeChart]
-                : []
-            if (!charts.length) return null
-            const label = charts.length > 1 ? `Size Chart (${charts.length})` : 'Size Chart'
-            const link = (
-              <button
-                type="button"
-                onClick={() => onOpenGallery?.(charts, 0, 'Size Chart')}
-                className="font-medium text-[#b7410e] underline underline-offset-2 transition hover:text-[#e07a3a]"
-              >
-                {label}
-              </button>
-            )
-            return (
-              <div className="quote-details-info">
-                <h4 className="mb-1 mt-3 text-[13px] font-bold text-stone-900">Sizes</h4>
-                <p className="text-[13px] text-stone-600">
-                  {product.sizes?.length > 0 ? (
-                    <>
-                      {product.sizes.join(' · ')}
-                      {' · '}
-                      {link}
-                    </>
-                  ) : (
-                    link
-                  )}
-                </p>
-              </div>
-            )
-          })()}
-
-          {pricing.length > 0 && (
-            <table className="quantity-table mt-3">
-              <tbody>
-                {pricing.length === 1 ? (
-                  <>
-                    <tr>
-                      <td>Quantity</td>
-                      <td>{pricing[0].quantity}</td>
-                    </tr>
-                    <tr>
-                      <td>Price</td>
-                      <td>
-                        {symbol}
-                        {formatAmount(pricing[0].price)}
-                      </td>
-                    </tr>
-                  </>
-                ) : (
-                  pricing.map((tier) => (
-                    <tr key={tier.quantity}>
-                      <td>Quantity</td>
-                      <td>
-                        {tier.quantity} — {symbol}
-                        {formatAmount(tier.price)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          )}
-
-          {canSeePrice && product.priceIncludes && (
-            <div className="quote-details-info">
-              <h4 className="mb-1 mt-3 text-[13px] font-bold text-stone-900">Price Includes</h4>
-              <p className="text-[12px] leading-relaxed text-stone-600">{product.priceIncludes}</p>
-              {product.priceNotes?.map((n, i) => (
-                <p key={i} className="text-[11px] italic text-stone-400">
-                  {n}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
+        <CardDetails product={product} pricing={pricing} showPriceText={canSeePrice} activeIndex={activeIndex} onSelectColor={(c, i) => setActiveIndex(i === activeIndex ? null : i)} onOpenGallery={onOpenGallery} />
       </div>
 
     </div>

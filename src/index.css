@@ -138,6 +138,21 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #a8a29e;
 }
+/* Compact product cards (public and project mode): a smaller picture, tight spacing, equal heights, the action button pinned to the bottom */
+.sc-compact .quote-detail-content { display: flex; flex-direction: column; padding: 12px; }
+.sc-compact .quote-thumbnail-container { display: contents; }
+.sc-compact .detail-wrapper { order: 1; }
+.sc-compact .detail-wrapper img, .sc-compact .sc-noimg { aspect-ratio: 4 / 3; max-height: 220px; width: 100%; object-fit: contain; background-color: #f2efe9; }
+.sc-compact .sc-details { order: 2; flex: 1 1 auto; }
+.sc-compact .cart-action { order: 3; margin-top: auto; padding-top: 10px; }
+.sc-compact .quote-color-swatches h4 { margin: 8px 0 4px; font-size: 11px; }
+.sc-compact .quote-color-swatch { gap: 6px; }
+.sc-compact .quote-color-swatch button { width: 20px; height: 20px; }
+.sc-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-compact .sc-more:hover { color: #e07a3a; }
+.pm .sc-clamp-3 + .sc-more, .pm .sc-more { color: #111418; }
+.pm .sc-tierpills li { border-color: #e5e7eb; }
 /* ======== Project mode (a page opened with ?project=, from the Portal's project page) ========
    The same visual system as the Portal: cool neutral canvas, white cards with hairline borders, ink pills, colour only for meaning.
    Everything is scoped to .pm, so the public /showcase/ browse page (no project) keeps its look. */

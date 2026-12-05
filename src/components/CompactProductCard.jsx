@@ -2,7 +2,7 @@ import { useState } from 'react'
 import ColorSwatches from './ColorSwatches.jsx'
 import PickButton from './PickButton.jsx'
 import CardImage from './CardImage.jsx'
-import { currencySymbol, formatAmount } from '../data/currency.js'
+import { TierPills } from './CardParts.jsx'
 
 /**
  * Compact product card — product name plus the quoting essentials:
@@ -15,7 +15,6 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
 
   const gallery = product.gallery?.length ? product.gallery : product.image ? [product.image] : []
   const mainImage = product.colors?.[activeIndex]?.image || product.image || gallery[0]
-  const symbol = currencySymbol(product.currency)
   const pricing = product.pricing || []
   // sizeChart may be an array (normal) or a single URL (legacy rows).
   const charts = Array.isArray(product.sizeChart)
@@ -25,7 +24,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
       : []
 
   return (
-    <div className="quote-detail-wrapper mb-6">
+    <div className="quote-detail-wrapper sc-compact mb-4">
       <div className="quote-detail-content h-full rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,31,58,0.04)] transition hover:border-stone-300 hover:shadow-[0_10px_28px_rgba(15,31,58,0.08)]">
         <div className="quote-thumbnail-container text-center">
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
@@ -88,37 +87,7 @@ export default function CompactProductCard({ product, onOpenGallery, pick }) {
             </p>
           </div>
 
-          {pricing.length > 0 && (
-            <table className="quantity-table mt-3">
-              <tbody>
-                {pricing.length === 1 ? (
-                  <>
-                    <tr>
-                      <td>Quantity</td>
-                      <td>{pricing[0].quantity}</td>
-                    </tr>
-                    <tr>
-                      <td>Price</td>
-                      <td>
-                        {symbol}
-                        {formatAmount(pricing[0].price)}
-                      </td>
-                    </tr>
-                  </>
-                ) : (
-                  pricing.map((tier) => (
-                    <tr key={tier.quantity}>
-                      <td>Quantity</td>
-                      <td>
-                        {tier.quantity} — {symbol}
-                        {formatAmount(tier.price)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          )}
+          <TierPills pricing={pricing} currency={product.currency} />
         </div>
       </div>
     </div>
