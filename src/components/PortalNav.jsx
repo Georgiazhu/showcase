@@ -20,10 +20,10 @@ export function Icon({ name }) {
   )
 }
 // ONE list: the Portal page (product-showcase/public/portal/dashboard/index.html and access.js NAV_ITEMS) has the same keys, labels,
-// order and capabilities; tests/portal-nav.test.mjs in the main repo compares both. Projects, Catalog, then the other Portal pages.
+// order and capabilities; tests/portal-nav.test.mjs in the main repo compares both. Catalog first, then the Portal pages.
 export const PORTAL_ITEMS = [
-  { key: 'projects', label: 'Projects', href: '/portal/dashboard/', icon: 'folder', any: ['shortlist.view'] },
   { key: 'catalog', label: 'Catalog', href: '/showcase/', icon: 'grid', any: [] },
+  { key: 'projects', label: 'Projects', href: '/portal/dashboard/', icon: 'folder', any: ['shortlist.view'] },
   { key: 'purchase-orders', label: 'Purchase Orders', href: '/portal/dashboard/?view=purchase-orders', icon: 'file', any: ['order.view'] },
   { key: 'requisitions', label: 'Requisitions', href: '/portal/dashboard/?view=requisitions', icon: 'clip', any: ['redemption.manage', 'delivery.plan'] },
   { key: 'inventory', label: 'Inventory', href: '/portal/dashboard/?view=inventory', icon: 'box', any: ['inventory.view'] },
