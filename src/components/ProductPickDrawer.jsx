@@ -112,13 +112,13 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
       type="number" min="0" max={MAX_QTY} step="1" inputMode="numeric" placeholder="0"
       value={values[key]} disabled={!editable || busy} aria-label={label} aria-invalid={diff.errors[key] ? 'true' : undefined}
       onChange={(e) => setTouched((t) => ({ ...t, [key]: e.target.value }))}
-      className={`sc-qty w-16 rounded-md border bg-white px-1.5 py-1.5 text-center text-[12px] text-stone-900 disabled:bg-stone-50 disabled:text-stone-500 ${diff.errors[key] ? 'border-[#b42318]' : 'border-stone-300'} ${extraCls}`}
+      className={`sc-qty h-9 w-14 rounded-md border bg-white px-1 text-center text-[12px] text-stone-900 disabled:bg-stone-50 disabled:text-stone-500 ${diff.errors[key] ? 'border-[#b42318]' : 'border-stone-300'} ${extraCls}`}
     />
   )
   const meta = [product.sku, product.moq ? `MOQ ${product.moq} pcs` : '', product.leadTime ? `${product.leadTime} days` : ''].filter(Boolean)
   return (
     <div className="sc-drawer-overlay fixed inset-0 z-[105] bg-black/40" onClick={() => { if (!busy) onClose() }}>
-      <aside ref={boxRef} role="dialog" aria-modal="true" aria-label={`Add ${product.name} to the Shortlist`} className="sc-drawer absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <aside ref={boxRef} role="dialog" aria-modal="true" aria-label={`Add ${product.name} to the Shortlist`} className="sc-drawer sc-wide absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b border-stone-200 px-5 py-4">
           <Thumb src={product.image} />
           <div className="min-w-0 flex-1">
@@ -157,25 +157,25 @@ export default function ProductPickDrawer({ product, item, lines, editable, reas
                   </ul>
                 </div>
               )}
-              <p className="mb-3 text-[12px] text-stone-500">{hadLines ? 'Change the quantities, then review.' : 'Enter a quantity for each colour and size you want, then review.'}</p>
+              <p className="mb-3 text-[12px] text-stone-500">{hadLines ? 'Change the quantities you want.' : 'Enter a quantity for each colour and size you want.'}</p>
               {!grid.hasColors && !grid.hasSizes && grid.extra.length === 0 ? (
                 <label className="flex items-center justify-between gap-3 text-[13px] text-stone-700">Quantity {qtyInput(keyOf('', ''), `Quantity of ${product.name}`)}</label>
               ) : (
                 <div className="sc-gridwrap overflow-x-auto rounded-xl border border-stone-200">
-                  <table className="sc-matrix w-full border-collapse text-[12px]">
+                  <table className="sc-matrix border-collapse text-[12px]">
                     <thead>
                       <tr>
-                        <th scope="col" className="bg-stone-50 px-3 py-2 text-left text-[11px] font-semibold text-stone-500">{grid.hasColors ? 'Colour' : ''}</th>
-                        {grid.cols.map((s) => <th key={s || 'q'} scope="col" className="bg-stone-50 px-1 py-2 text-center text-[11px] font-semibold text-stone-500">{sizeLabel(s) || 'Qty'}</th>)}
+                        <th scope="col" className="sc-colh bg-stone-50 px-3 py-2 text-left text-[11px] font-semibold text-stone-500">{grid.hasColors ? 'Colour' : ''}</th>
+                        {grid.cols.map((s) => <th key={s || 'q'} scope="col" className="sc-sizeh bg-stone-50 px-0.5 py-2 text-center text-[11px] font-semibold text-stone-500">{sizeLabel(s) || 'Qty'}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {grid.rows.map((r) => (
                         <tr key={r.id || 'row'} className="border-t border-stone-100">
-                          <th scope="row" className="whitespace-nowrap px-3 py-1.5 text-left font-medium text-stone-800">
-                            {r.hex ? <i className="sc-swatch mr-2 inline-block h-3 w-3 rounded-full align-[-1px] ring-1 ring-black/15" style={{ backgroundColor: r.hex }} /> : null}{r.name}
+                          <th scope="row" className="sc-colname px-3 py-1 text-left font-medium text-stone-800" title={r.name}>
+                            <span className="flex items-center gap-2">{r.hex ? <i className="sc-swatch inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-black/15" style={{ backgroundColor: r.hex }} /> : null}<span className="sc-colname-text truncate">{r.name}</span></span>
                           </th>
-                          {grid.cols.map((s) => <td key={s || 'q'} className="px-1 py-1.5 text-center">{qtyInput(keyOf(r.id, s), `${[r.name, sizeLabel(s)].filter(Boolean).join(' ')} quantity`)}</td>)}
+                          {grid.cols.map((s) => <td key={s || 'q'} data-size={sizeLabel(s) || 'Qty'} className="sc-cell px-0.5 py-1 text-center">{qtyInput(keyOf(r.id, s), `${[r.name, sizeLabel(s)].filter(Boolean).join(' ')} quantity`)}</td>)}
                         </tr>
                       ))}
                     </tbody>
