@@ -43,22 +43,17 @@ export function DescriptionBlock({ description = '', features = [] }) {
     </div>
   )
 }
-/** Price pills: sizes are already shown above, so size-driven products show only the price. */
+/** Price pills: a typed label is always shown; each price is displayed on its own line. */
 export function TierPills({ pricing = [], currency, sizes = [] }) {
   if (!pricing.length) return null
   const symbol = currencySymbol(currency)
   const sizeList = (Array.isArray(sizes) ? sizes : []).filter(Boolean).map(String)
   const sizeDriven = sizeList.length > 0
   return (
-    <ul className="sc-tierpills mt-2 flex flex-wrap justify-end gap-1" aria-label="Price options">
+    <ul className="sc-tierpills mt-2 flex flex-col items-end gap-1" aria-label="Price options">
       {pricing.map((t, i) => {
         let prefix = String(t?.label ?? '').trim()
-        // A label that only repeats the Sizes line adds no value.
-        if (prefix && sizeList.includes(prefix)) prefix = ''
-        if (prefix && pricing.length === 1 && prefix === sizeList.join(' · ')) prefix = ''
-        // Clothing / one-size products need no prefix at all — the price is enough.
-        if (!prefix && sizeDriven) prefix = ''
-        // Products without a size line can still use the legacy quantity tier.
+        // Products without a label and without a size line can still use the legacy quantity tier.
         if (!prefix && !sizeDriven) {
           const q = String(t?.quantity ?? '').trim()
           prefix = q ? `${pricing.length === 1 ? 'Qty ' : ''}${q}${pricing.length === 1 ? '' : '+'}` : ''
