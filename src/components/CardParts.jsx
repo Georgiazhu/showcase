@@ -50,7 +50,7 @@ export function TierPills({ pricing = [], currency, sizes = [] }) {
   const sizeList = (Array.isArray(sizes) ? sizes : []).filter(Boolean).map(String)
   const sizeDriven = sizeList.length > 0
   return (
-    <ul className="sc-tierpills mt-2 flex flex-wrap gap-1" aria-label="Price options">
+    <ul className="sc-tierpills mt-2 flex flex-wrap justify-end gap-1" aria-label="Price options">
       {pricing.map((t, i) => {
         let prefix = String(t?.label ?? '').trim()
         // A label that only repeats the Sizes line adds no value.
