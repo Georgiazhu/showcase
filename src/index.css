@@ -299,3 +299,5 @@ body:has(.pm) { background-color: #f6f7f9; }
   .pm .sc-matrix td.sc-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 6px 6px 0; padding: 0; }
   .pm .sc-matrix td.sc-cell::before { content: attr(data-size); font-size: 11px; font-weight: 600; color: #6b7280; }
 }
+/* ======== Loading states (project shell and Catalog skeleton): cool grey blocks; the pulse comes from Tailwind's motion-safe:animate-pulse ======== */
+.pm .sc-skel { display: block; background-color: #e7e9ee; }

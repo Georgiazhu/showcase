@@ -16,7 +16,7 @@ const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
 export const CONFIRMED_TEXT = 'Submitted to Cyndi. Reopen it in the Shortlist step to make changes.'
 const PORTAL_PROJECT = '/portal/dashboard/?project='
 
-const RETURN_RE = /^\/portal\/dashboard\/\?project=(PRJ-\d{2}-\d{3,})(?:&step=(?:brief|showcase|shortlist|mockups|order|invoice))?$/
+const RETURN_RE = /^\/portal\/dashboard\/\?project=(PRJ-\d{2}-\d{3,})(?:&step=(?:showcase|shortlist|mockups|order|invoice))?$/
 /**
  * The reserved URL parameters. A malformed ?project= is reported as `invalid`, never sent to the server.
  * return= is where "Back to PRJ-.." goes: a Portal project page path for THIS project (/portal/dashboard/?project=PRJ-..[&step=..]), or the
