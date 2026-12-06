@@ -27,92 +27,37 @@ const DEFAULT_DISCLAIMER = 'All prices are indicative unit pricing in USD, of Ch
 const WORKFLOW_STEPS = [
   'Confirm products',
   'Finalize artwork',
-  'HRT approves purchase order and invoice',
-  'Arrange production, with online ordering & inventory portal launched in parallel',
-  'Warehouse intake inspection and issue inspection report.',
+  'HRT approves PO & invoice',
+  'Production + ordering portal launch',
+  'Warehouse intake & inspection report',
 ]
 
-function NoteCard({ title, children }) {
-  return (
-    <div className="rounded-xl border border-stone-200/80 bg-white/85 p-5 shadow-[0_2px_12px_rgba(15,31,58,0.04)]">
-      <div className="mb-2.5 flex items-center gap-2">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#e07a3a]" />
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-700">{title}</h3>
-      </div>
-      <p className="text-[12px] leading-[1.75] text-stone-500">{children}</p>
-    </div>
-  )
-}
-
-function CatalogNotes({ text }) {
+function OrderingSummary({ text, showNotes }) {
   const source = String(text || DEFAULT_DISCLAIMER)
-  // Strip any legacy trailing "Our workflow:" sentence — the workflow now lives in its own section.
-  const notesRaw = source.split(/Our workflow:\s*/i)[0]
-  const isDefault = notesRaw.trim() === DEFAULT_DISCLAIMER
-  const cards = isDefault
+  const notesRaw = source.split(/Our workflow:\s*/i)[0].trim()
+  const notes = /All prices are indicative unit pricing/.test(notesRaw)
     ? [
-        { title: 'Price basis', text: 'All prices are indicative unit pricing in USD, of China VAT, excluding destination country taxes and duties, at stated MOQ.' },
-        { title: 'Lead time', text: 'Production lead times are estimates in working days and exclude artwork approval, sampling and freight.' },
-        { title: 'Sourcing & availability', text: 'Pricing and availability are subject to change without notice. For brand-sourced goods, quotations may fluctuate depending on the actual sourcing location, and we will adopt the globally tax-optimized solution.' },
+        'Indicative USD unit prices at stated MOQ, excl. China VAT and destination duties.',
+        'Lead times exclude artwork approval, sampling and freight.',
+        'Brand-sourced quotes may vary by origin; globally tax-optimized sourcing applied.',
       ]
-    : [{ title: 'Pricing & ordering notes', text: notesRaw.trim() }]
+    : [notesRaw]
 
-  return (
-    <section className="border-t border-stone-200/80 bg-[#f4f0e9]">
-      <div className="mx-auto max-w-[1400px] px-5 py-12 lg:px-10">
-        <div className="mx-auto max-w-5xl">
-          <div className="mb-6 flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e07a3a]/12 text-[#b7410e]">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="12" cy="12" r="9.5" />
-                <path d="M12 11v5M12 7.6v.4" />
-              </svg>
-            </span>
-            <div>
-              <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-stone-800">Pricing &amp; Ordering Notes</h2>
-              <p className="mt-1 text-[12px] text-stone-500">Please read before requesting a quotation</p>
-            </div>
-          </div>
-
-          <div className={cards.length === 1 ? 'grid gap-4' : 'grid gap-4 md:grid-cols-3'}>
-            {cards.map((card) => <NoteCard key={card.title} title={card.title}>{card.text}</NoteCard>)}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function WorkflowSection() {
   return (
     <section className="border-t border-stone-200/80 bg-white">
-      <div className="mx-auto max-w-[1400px] px-5 py-14 lg:px-10">
+      <div className="mx-auto max-w-[1400px] px-5 py-11 lg:px-10">
         <div className="mx-auto max-w-6xl">
-          <div className="mb-8 flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e07a3a]/12 text-[#b7410e]">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
-                <path d="M14 17h6M17 14v6" />
-              </svg>
-            </span>
-            <div>
-              <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-stone-800">Our workflow</h2>
-              <p className="mt-1 text-[12px] text-stone-500">From confirmed products to inspected stock — five clear steps, every order.</p>
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.15em] text-stone-800">{showNotes ? 'Pricing & workflow' : 'Our workflow'}</h2>
+          {showNotes && notes.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-x-7 gap-y-1.5 text-[12px] leading-relaxed text-stone-500">
+              {notes.map((note) => <p key={note}>{note}</p>)}
             </div>
-          </div>
-
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          )}
+          <ol className="mt-7 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-stone-200/80 pt-6 sm:grid-cols-2 lg:grid-cols-5">
             {WORKFLOW_STEPS.map((step, i) => (
-              <li key={step} className="relative flex flex-col gap-3 rounded-xl border border-stone-200/80 bg-[#f7f4ee] p-5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f1f3a] text-[12px] font-bold text-white">
-                  {i + 1}
-                </span>
-                <p className="text-[13px] font-medium leading-snug text-stone-800">{step}</p>
-                {i < WORKFLOW_STEPS.length - 1 && (
-                  <span aria-hidden="true" className="pointer-events-none absolute -right-3 top-9 z-10 hidden h-6 w-6 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-400 lg:flex">
-                    →
-                  </span>
-                )}
+              <li key={step} className="flex items-start gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-stone-300 text-[10px] font-bold text-stone-500">{i + 1}</span>
+                <span className="text-[12px] leading-snug text-stone-700">{step}</span>
               </li>
             ))}
           </ol>
@@ -675,12 +620,10 @@ export default function App() {
           </div>
           )}
 
-          {/* Full pricing disclaimer — catalog only, below every product */}
-          {canSeePrice && mode === 'catalog' && (
-            <CatalogNotes text={meta?.disclaimer} />
+          {/* Single bottom module: pricing basis + workflow, above the footer */}
+          {(mode === 'project' || mode === 'catalog') && (
+            <OrderingSummary text={meta?.disclaimer} showNotes={canSeePrice && mode === 'catalog'} />
           )}
-          {/* Our workflow — page bottom, below every product and note, above the footer */}
-          {(mode === 'project' || mode === 'catalog') && <WorkflowSection />}
         </>
 
       {/* Footer (not inside the Portal's project page); hidden while the project loads or shows a message */}
