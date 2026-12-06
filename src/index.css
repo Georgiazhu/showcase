@@ -84,17 +84,9 @@ body {
   opacity: 1;
 }
 
-/* Collapse long colour lists */
-.color-swatch-show-more {
-  color: #b7410e;
-  cursor: pointer;
-  font-size: 12px;
-  user-select: none;
-}
-
-.color-swatch-show-more:hover {
-  text-decoration: underline;
-}
+/* Colour swatches: all shown, wrapping onto as many rows as needed; the rows below always flow after them */
+.quote-color-swatch { display: flex; flex-wrap: wrap; gap: 8px; }
+.quote-color-swatches { display: block; flex: 0 0 auto; }
 
 /* Quantity / price table */
 .quantity-table {
@@ -186,7 +178,6 @@ body:has(.pm) { background-color: #f6f7f9; }
 .pm .quote-header-wrapper span[class*="bg-stone-200"] { background-color: #eef0f3; color: #374151; }
 .pm .quote-detail-content { border-color: #e7e9ee; border-radius: 14px; box-shadow: 0 1px 2px rgba(17, 20, 24, 0.04); }
 .pm .quote-detail-content:hover { border-color: #d1d5db; box-shadow: 0 2px 8px rgba(17, 20, 24, 0.08); }
-.pm .color-swatch-show-more { color: #111418; }
 .pm .quantity-table td { border-bottom-color: #eef0f3; }
 .pm .variant-fields { background-color: #f9fafb; border: 1px solid #eef0f3; }
 .pm [data-project-bar] { background-color: #fff; border-color: #e7e9ee; }

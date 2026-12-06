@@ -25,7 +25,7 @@
       "materials": "Materials",
       "image": "Main image URL",
       "gallery": "Gallery image URLs (array) — clicking the main image opens the lightbox",
-      "colors": "Colours [{name, hex, image}] — more than 8 collapse behind \"... show more\"",
+      "colors": "Colours [{name, hex, image}] — every colour is shown on the card, wrapping onto extra rows",
       "sizes": "Sizes (array)",
       "pricing": "Tiered pricing [{quantity, price}]",
       "priceIncludes": "Decoration included in the price",
@@ -38,7 +38,7 @@
   },
   "notes": [
     "Image paths start with / and map to the public/ folder, e.g. public/images/products/totes/x.jpg → /images/products/totes/x.jpg",
-    "Colour swatches beyond 8 are collapsed automatically and can be expanded with show more",
+    "Every colour swatch is shown; long colour lists wrap onto extra rows",
     "Write prices in ascending quantity order — the front end renders them as a tier table",
     "spec / moq / leadTime are shown on the product card under the description"
   ]
