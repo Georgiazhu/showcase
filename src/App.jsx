@@ -22,7 +22,7 @@ import {
   CONFIRMED_TEXT, addErrorMessage, fetchProjectOverview, fetchProjectShowcase, fetchSheet, isHiddenProduct, projectItemToProduct, readProjectParams,
 } from './data/selection.js'
 import {
-  linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, applyOps, setLineQty, storeProject,
+  linesByProduct, readStoredProject, removalNeedsConfirm, removeProduct, pickProduct, setLineNote, storeProject,
 } from './data/picking.js'
 
 const DEFAULT_DISCLAIMER = 'All prices are indicative unit pricing in USD, of China VAT, excluding destination country taxes and duties, at stated MOQ. Production lead times are estimates in working days and exclude artwork approval, sampling and freight. Pricing and availability are subject to change without notice. For brand-sourced goods, quotations may fluctuate depending on the actual sourcing location, and we will adopt the globally tax-optimized solution. Our workflow: confirm products → finalize artwork → HRT approves samples → arrange production, with online ordering & inventory portal launched in parallel → warehouse intake inspection and issue inspection report.'
@@ -338,43 +338,22 @@ export default function App() {
     [projectCtx, applySheet, failWith, markBusy],
   )
 
-  // The Shortlist drawer's quantity stepper: one update of one line, with the draft's revision. A refusal explains itself and reloads the sheet.
-  const doSetQty = useCallback(
-    async (line, qty) => {
-      const no = projectRef.current
-      if (!no) return
-      const key = `L${line.lineNo}`
-      markBusy(key, true)
-      try {
-        const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
-        const r = await setLineQty(no, line.lineNo, qty, rev)
-        applySheet(no, r)
-      } catch (e) {
-        setToast({ type: 'error', text: failWith(e).text })
-        loadProjectCtx(no, caps)
-      } finally {
-        markBusy(key, false)
-      }
-    },
-    [projectCtx, applySheet, failWith, markBusy, caps, loadProjectCtx],
-  )
-  // The add / edit drawer applies a product's changes in ONE request with the draft's revision (the server checks everything again).
-  // A stale revision reloads the project and asks the person to review again.
-  const applyProduct = useCallback(
-    async (productId, ops) => {
+  // The add drawer: add the product (with an optional note), change its note, or take it off; ONE request each with the draft's
+  // revision (the server checks everything again). A stale revision reloads the project and asks the person to check again.
+  const productAction = useCallback(
+    async (productId, send) => {
       const no = projectRef.current
       if (!no) return { ok: false, text: 'No project.' }
       markBusy(productId, true)
       try {
         const rev = projectCtx?.sheet?.status === 'draft' ? projectCtx.sheet.revision : undefined
-        const r = await applyOps(no, ops, rev)
+        const r = await send(no, rev)
         applySheet(no, r)
-        const lines = Array.isArray(r?.sheet?.lines) ? r.sheet.lines.filter((l) => l.productId === productId) : []
-        return { ok: true, pcs: lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) }
+        return { ok: true }
       } catch (e) {
         const m = failWith(e)
         const stale = e?.code === 'STALE_VERSION'
-        return { ok: false, text: stale ? 'Your Shortlist changed in the meantime (another tab or person). It was reloaded: please review the quantities again.' : m.text }
+        return { ok: false, text: stale ? 'Your Shortlist changed in the meantime (another tab or person). It was reloaded: please check it again.' : m.text }
       } finally {
         markBusy(productId, false)
       }
@@ -649,7 +628,6 @@ export default function App() {
   // The project cover's tiles: its own numbers, from the project's curated list and the draft sheet.
   const draftLines = Array.isArray(projectCtx?.sheet?.lines) ? projectCtx.sheet.lines : []
   const draftProducts = new Set(draftLines.map((l) => l.productId)).size
-  const draftPcs = draftLines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0)
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
   const summaryLeft = [
     plural(totalProducts, 'product'),
@@ -657,7 +635,7 @@ export default function App() {
     projectCtx?.neededBy ? `Delivery target ${projectCtx.neededBy}` : '',
     projectCtx?.publishedAt ? `Curated by Cyndi ${String(projectCtx.publishedAt).slice(0, 10)}` : '',
   ]
-  const summaryRight = draftProducts > 0 ? `Your Shortlist: ${plural(draftProducts, 'product')} · ${draftPcs.toLocaleString('en-US')} pcs` : ''
+  const summaryRight = draftProducts > 0 ? `Your Shortlist: ${plural(draftProducts, 'product')}` : ''
   // The picking button of a card in project mode (editors add, others read). The Catalog has no picking button.
   const pickFor = (product) => {
     if (!projectNo || projectCtx?.status !== 'ready' || !can('shortlist.view')) return undefined
@@ -665,7 +643,6 @@ export default function App() {
     return {
       mode: editor && !confirmed ? 'add' : 'readonly',
       added: lines.length > 0,
-      pcs: lines.reduce((n, l) => n + (Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0), 0),
       onOpen: () => setPanel({ type: 'add', productId: product.id }),
     }
   }
@@ -871,9 +848,7 @@ export default function App() {
           editable={editor && !confirmed}
           canSubmit={can('selection.confirm')}
           reason={confirmed ? CONFIRMED_TEXT : !editor ? 'You can view the Shortlist. Changing it needs edit access from your company admin.' : ''}
-          showPrice={canSeePrice}
           busy={busyIds}
-          onQty={doSetQty}
           onRemove={removeLine}
           onClose={() => setPanel(null)}
         />
@@ -882,17 +857,17 @@ export default function App() {
         const item = (projectCtx.items || []).find((it) => it.productId === panel.productId)
         const product = productsById[panel.productId] || (item ? projectItemToProduct(item) : null)
         if (!product) return null
-        const lines = (projectCtx.sheet?.lines || []).filter((l) => l.productId === panel.productId)
+        const line = (projectCtx.sheet?.lines || []).find((l) => l.productId === panel.productId) || null
         return (
           <ProductPickDrawer
             product={product}
             item={item}
-            lines={lines}
+            line={line}
             editable={editor && !confirmed}
             reason={confirmed ? CONFIRMED_TEXT : !editor ? 'You can view the Shortlist. Changing it needs edit access from your company admin.' : ''}
-            showPrice={canSeePrice}
-            onApply={(ops) => applyProduct(panel.productId, ops)}
-            onRemoveAll={() => applyProduct(panel.productId, lines.map((l) => ({ op: 'remove', lineNo: l.lineNo })))}
+            onAdd={(note) => productAction(panel.productId, (no, rev) => pickProduct(no, panel.productId, note, rev))}
+            onSaveNote={(note) => productAction(panel.productId, (no, rev) => setLineNote(no, line.lineNo, note, rev))}
+            onRemove={() => productAction(panel.productId, (no, rev) => removeProduct(no, [line.lineNo], rev))}
             onClose={() => setPanel(null)}
             onOpenShortlist={() => setPanel({ type: 'shortlist' })}
           />

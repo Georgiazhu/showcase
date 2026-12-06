@@ -2,6 +2,8 @@
  * Picking in a project's Showcase (project mode): changing the project's draft Shortlist, and the remembered project.
  *
  *   PUT /api/client/projects/:no/selection   line operations (add / update / remove) in ONE request with the draft's revision
+ * The Shortlist holds products only (one line per product, an optional note); colours, sizes and quantities are chosen in the Portal
+ * when a purchase order is placed.
  * The remembered project is only a hint kept in localStorage per user (the Catalog's "Ask Cyndi" dialog preselects it); the server
  * checks company, capability, draft sheet, list and hidden products again on every call. Pure helpers here, no DOM.
  */
@@ -11,6 +13,7 @@ import { isHiddenProduct } from './selection.js'
 const PROJECT_NO = /^PRJ-\d{2}-\d{3,}$/
 const KEY_PREFIX = 'cyndi.picking.project:'
 export const MAX_REMOVE_LINES = 50
+export const MAX_NOTE = 300
 
 const storageOf = (storage) => {
   if (storage) return storage
@@ -79,10 +82,20 @@ export async function applyOps(projectNo, ops, revision) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw Object.assign(new Error('Invalid changes'), { code: 'INVALID_INPUT', status: 400 })
   return putOps(projectNo, ops, revision)
 }
-/** Sets the quantity of one line (the line keeps its colour, size and note). Answer: { sheet, ... }. */
-export async function setLineQty(projectNo, lineNo, qty, revision) {
-  if (!Number.isInteger(lineNo) || lineNo < 1 || !Number.isInteger(qty) || qty < 1 || qty > 100000) throw Object.assign(new Error('Invalid quantity'), { code: 'INVALID_INPUT', status: 400 })
-  return putOps(projectNo, [{ op: 'update', lineNo, qty }], revision)
+/** Adds ONE product to the draft Shortlist (product only; colours, sizes and quantities are chosen when a purchase order is placed). */
+export async function pickProduct(projectNo, productId, note, revision) {
+  if (typeof productId !== 'string' || !productId) throw Object.assign(new Error('Invalid product'), { code: 'INVALID_INPUT', status: 400 })
+  const op = { op: 'add', productId }
+  const text = typeof note === 'string' ? note.trim() : ''
+  if (text.length > MAX_NOTE) throw Object.assign(new Error('Note too long'), { code: 'INVALID_INPUT', status: 400 })
+  if (text) op.note = text
+  return putOps(projectNo, [op], revision)
+}
+/** Changes the note of one product line. */
+export async function setLineNote(projectNo, lineNo, note, revision) {
+  const text = typeof note === 'string' ? note.trim() : ''
+  if (!Number.isInteger(lineNo) || lineNo < 1 || text.length > MAX_NOTE) throw Object.assign(new Error('Invalid note'), { code: 'INVALID_INPUT', status: 400 })
+  return putOps(projectNo, [{ op: 'update', lineNo, note: text }], revision)
 }
 /** Takes every line of one product off the sheet in ONE request. */
 export async function removeProduct(projectNo, lineNos, revision) {
@@ -124,8 +137,8 @@ export function selectedProducts(sheet, items) {
   })
   return out
 }
-/** More than a plain default line (several lines, a quantity above 1 or a note) is confirmed before it is removed. */
+/** A product line with a note is confirmed before it is removed (the note would be lost); a plain line goes at once. */
 export function removalNeedsConfirm(lines) {
   const list = Array.isArray(lines) ? lines : []
-  return list.length > 1 || list.some((l) => Number(l.qty) > 1 || (typeof l.note === 'string' && l.note.trim() !== ''))
+  return list.length > 1 || list.some((l) => typeof l.note === 'string' && l.note.trim() !== '')
 }

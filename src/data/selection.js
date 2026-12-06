@@ -5,7 +5,7 @@
  * lists only the project's published Showcase and adds products to the project's ONE selection sheet:
  *   GET /api/client/projects/:no/showcase   the published list, colours (id, name, hex) and sizes per product
  *   GET /api/client/shortlist?projectNo=    the sheet lines (to mark products already on it)
- *   PUT /api/client/projects/:no/selection  { revision?, lines:[{ op:'add', productId, colorId?, size?, qty, note? }] }
+ *   PUT /api/client/projects/:no/selection  { revision?, lines:[{ op:'add', productId, note? }] }   (products only)
  * Products are only ever added here, never inside the Shortlist tab (D41). Without ?project= the page is browse-only (D29).
  * The server checks every add again (capability selection.edit, published list, draft sheet); these answers are hints.
  */
@@ -89,31 +89,6 @@ export async function fetchSheet(projectNo) {
   return group && group.sheet && typeof group.sheet === 'object' ? group.sheet : null
 }
 
-/** Adds one line to the draft sheet. Throws the apiError with `code` (NOT_DRAFT, STALE_VERSION, ...) and, for a stale revision, `currentRevision`. */
-export async function addSelectionLine(projectNo, { revision, productId, colorId, size, qty, note, hidden }) {
-  // Never send an add for a product that is flagged hidden (it should not be on screen at all).
-  if (isHiddenProduct({ hidden })) throw Object.assign(new Error('This product is not offered'), { code: 'NOT_IN_SHOWCASE', status: 409 })
-  const line = { op: 'add', productId, qty }
-  if (colorId) line.colorId = colorId
-  if (size) line.size = size
-  if (note) line.note = note
-  const body = { lines: [line] }
-  if (Number.isInteger(revision) && revision > 0) body.revision = revision
-  const res = await fetch(`/api/client/projects/${encodeURIComponent(projectNo)}/selection`, {
-    method: 'PUT',
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const data = await readJson(res)
-  if (!res.ok) {
-    const err = apiError(res, data)
-    if (Number.isInteger(data?.currentRevision)) err.currentRevision = data.currentRevision
-    throw err
-  }
-  return data
-}
-
 /** One plain sentence for a failed add. `reload` = the page should refresh the project data. */
 export function addErrorMessage(e) {
   const code = e?.code || ''
@@ -127,14 +102,8 @@ export function addErrorMessage(e) {
       return { text: 'The Showcase for this project is not published any more. Ask Cyndi.', reload: true }
     case 'NOT_DRAFT':
       return { text: CONFIRMED_TEXT, reload: true }
-    case 'DUPLICATE_LINE':
-      return { text: 'This colour and size is already on the Shortlist. Change its quantity in the Shortlist step.', reload: true }
     case 'LINE_LIMIT':
       return { text: 'The Shortlist has reached its limit of lines. Remove a line in the Shortlist tab first.', reload: false }
-    case 'INVALID_COLOUR':
-      return { text: 'This colour cannot be selected. Ask Cyndi to check the product.', reload: false }
-    case 'INVALID_SIZE':
-      return { text: 'This size cannot be selected. Choose another size or ask Cyndi.', reload: false }
     case 'WRONG_PHASE':
       return { text: 'This project is not collecting products at the moment. Ask Cyndi.', reload: true }
     case 'RATE_LIMITED':

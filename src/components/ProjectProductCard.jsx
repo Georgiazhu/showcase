@@ -7,9 +7,9 @@ import { productOutOfStock } from '../data/stock.js'
  * MOQ, lead time, materials, spec / size chart link, colours, quantity price tiers and price notes; price data only with price.view),
  * without the ordering inputs. ONE button opens the side drawer where colour, size and quantity are chosen:
  *   not on the draft Shortlist  ->  "Add to shortlist"
- *   on the draft Shortlist      ->  "On shortlist · <pcs> pcs · Edit"
+ *   on the draft Shortlist      ->  "On shortlist · Edit"
  *   read-only (viewer, submitted Shortlist) -> "View"
- * pick = { mode: 'add' | 'readonly', added, pcs, onOpen }
+ * pick = { mode: 'add' | 'readonly', added, onOpen }
  */
 export default function ProjectProductCard({ product, pick, onOpenGallery, canSeePrice }) {
   // Identify the selected swatch by index: names may be blank, and two
@@ -23,7 +23,7 @@ export default function ProjectProductCard({ product, pick, onOpenGallery, canSe
   const pricing = canSeePrice ? product.pricing || [] : []
   const open = () => pick?.onOpen?.()
   const readOnly = !pick || pick.mode !== 'add'
-  const label = readOnly ? 'View' : pick.added ? `On shortlist · ${pick.pcs} ${pick.pcs === 1 ? 'pc' : 'pcs'} · Edit` : 'Add to shortlist'
+  const label = readOnly ? 'View' : pick.added ? 'On shortlist · Edit' : 'Add to shortlist'
   const outOfStock = productOutOfStock(product)
 
   return (
