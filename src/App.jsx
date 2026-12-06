@@ -743,7 +743,7 @@ export default function App() {
           {mode === 'catalog' && params.invalid && (
             <div className="mx-auto max-w-[1400px] px-5 pt-5 lg:px-10">
               <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-[12px] text-[#b45309]">
-                That project link is not valid. You are looking at the Showcase.
+                That project link is not valid. You are looking at the Catalog.
               </p>
             </div>
           )}
@@ -830,7 +830,7 @@ export default function App() {
               }}
               className="transition hover:text-stone-900"
             >
-              Showcase
+              {projectNo ? 'Showcase' : 'Catalog'}
             </button>
             <a href="/" className="transition hover:text-stone-900">
               Home
