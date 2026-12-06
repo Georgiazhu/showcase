@@ -1,6 +1,6 @@
 /**
  * The Portal's top navigation, as the Showcase page shows it: the same items in the same order for the signed-in role, the same line icons,
- * ink text with a thin ink underline on the current item, and the same user menu on the right (avatar, name, e-mail; Order history, Logout). The links go to the Portal pages.
+ * ink text with a thin ink underline on the current item, and the same user menu on the right (avatar, name, e-mail; Logout). The links go to the Portal pages.
  * Visibility follows the Portal (access.js): Catalog for every member, Projects needs shortlist.view, Requisitions redemption.manage or
  * delivery.plan, Inventory inventory.view, Team users.manage. The server decides every request anyway.
  */
@@ -30,10 +30,8 @@ export const PORTAL_ITEMS = [
   { key: 'inventory', label: 'Inventory', href: '/portal/dashboard/?view=inventory', icon: 'box', any: ['inventory.view'] },
   { key: 'team', label: 'Team', href: '/portal/dashboard/?view=team', icon: 'users', any: ['users.manage'] },
 ]
-// The user menu's entries (the Portal has the same list in access.js MENU_ITEMS). Logout is always there; Order history needs order.view.
-export const MENU_ITEMS = [
-  { key: 'order-history', label: 'Order history', href: '/portal/dashboard/?view=order-history', any: ['order.view'] },
-]
+// The user menu's entries (the Portal has the same list in access.js MENU_ITEMS). Logout is always there and is its only entry.
+export const MENU_ITEMS = []
 export function visibleMenuItems(caps) {
   const list = Array.isArray(caps) ? caps : []
   return MENU_ITEMS.filter((i) => !i.any.length || i.any.some((c) => list.includes(c)))
