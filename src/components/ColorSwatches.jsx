@@ -1,27 +1,22 @@
-import { useState } from 'react'
 
-const VISIBLE_LIMIT = 12
 
 /**
  * Colour swatches — a row of colour dots.
  *
  * Each swatch is just the colour itself; the name is revealed on hover as a
- * tooltip above the dot, so a product with a dozen colours stays compact.
+ * tooltip above the dot, and every colour is always shown, wrapping onto as many rows as needed.
  * Clicking a swatch swaps the main image.
  */
 export default function ColorSwatches({ colors = [], onSelect, activeIndex }) {
-  const [expanded, setExpanded] = useState(false)
   if (!colors.length) return null
 
-  const visible = expanded ? colors : colors.slice(0, VISIBLE_LIMIT)
-  const hidden = colors.length - VISIBLE_LIMIT
 
   return (
     <div className="quote-details-info quote-color-swatches">
       <h4 className="mb-2 mt-3 text-[13px] font-bold text-stone-900">Colors</h4>
 
-      <div className="quote-color-swatch flex flex-wrap items-center gap-2">
-        {visible.map((c, i) => {
+      <div className="quote-color-swatch flex flex-wrap items-center gap-2 leading-none">
+        {colors.map((c, i) => {
           const active = activeIndex === i
           const label = c.name || 'Unnamed'
           return (
@@ -50,15 +45,6 @@ export default function ColorSwatches({ colors = [], onSelect, activeIndex }) {
           )
         })}
 
-        {hidden > 0 && (
-          <button
-            type="button"
-            className="color-swatch-show-more ml-1"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? '... show less' : `... show more (${hidden})`}
-          </button>
-        )}
       </div>
     </div>
   )

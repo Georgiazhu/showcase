@@ -5,11 +5,8 @@ import ProjectHero, { CategoryPills, PriceNotice } from './components/ProjectHer
 import ProductCard from './components/ProductCard.jsx'
 import CompactProductCard from './components/CompactProductCard.jsx'
 import GalleryModal from './components/GalleryModal.jsx'
-import OrderView from './components/OrderView.jsx'
-import OrdersView from './components/OrdersView.jsx'
 import { fetchShowcase } from './data/loadShowcase.js'
 import { checkSession, logout, portalLoginUrl, redirectToPortalLogin } from './data/session.js'
-import { cancelOrder, fetchOrder, listOrders } from './data/orders.js'
 import { fetchRequestable, requestsFor, sendProductRequest } from './data/requests.js'
 import ProjectBar from './components/ProjectBar.jsx'
 import ShortlistDrawer from './components/ShortlistDrawer.jsx'
@@ -113,13 +110,6 @@ export default function App() {
   // Server-side session configuration problem (fail closed; do not redirect in a loop).
   const [serviceError, setServiceError] = useState('')
 
-  // 'catalogue' | 'order' | 'orders'. The Catalog has no cart and no checkout (browse-only); the order pages show orders placed before.
-  const [viewState, setView] = useState('catalogue')
-  const [order, setOrder] = useState(null)
-  const [justPlaced, setJustPlaced] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshError, setRefreshError] = useState('')
-  const [history, setHistory] = useState([])
   const [toast, setToast] = useState('')
 
   // The current project comes ONLY from ?project=PRJ-...&return=shortlist (the Portal's Shortlist and project pages): then the page
@@ -127,8 +117,6 @@ export default function App() {
   // for every role (no cart, no shortlist button). The project remembered in this browser only preselects the project of "Ask Cyndi".
   const [params] = useState(() => readProjectParams(window.location.search))
   const projectNo = params.projectNo
-  // Project mode is about the shortlist: no order pages there.
-  const view = projectNo ? 'catalogue' : viewState
   // { status: 'loading' | 'ready' | 'unpublished' | 'notfound' | 'denied' | 'error', title, items, sheet } or null (no project)
   const [projectCtx, setProjectCtx] = useState(() => (params.invalid ? { status: 'notfound' } : params.projectNo ? { status: 'loading' } : null))
   // Catalog: the company's open projects and the pending "Ask Cyndi to add to a project" requests (selection.edit only), and the dialog.
@@ -264,13 +252,6 @@ export default function App() {
     redirectToPortalLogin()
   }, [])
 
-  const refreshHistory = useCallback(() => {
-    listOrders()
-      .then(setHistory)
-      .catch((e) => {
-        if (e?.authRequired) handleAuthLost(e)
-      })
-  }, [handleAuthLost])
 
   const openGallery = useCallback((images, index = 0, title = '') => {
     setGallery({ images: images || [], index, title })
@@ -390,78 +371,6 @@ export default function App() {
       refreshRequestable()
     },
     [asking, requestable, handleAuthLost, refreshRequestable],
-  )
-
-  // Open the detail view with an order that is already loaded (Orders view).
-  const handleShowOrder = useCallback((o) => {
-    setOrder(o)
-    setJustPlaced(false)
-    setRefreshError('')
-    setView('order')
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [])
-
-  const handleOpenOrders = useCallback(() => {
-    setView('orders')
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [])
-
-  // Re-fetch the order shown in the detail view so staff status changes appear.
-  const handleRefreshOrder = useCallback(async () => {
-    if (!order?.orderNo) return
-    setRefreshing(true)
-    setRefreshError('')
-    try {
-      const o = await fetchOrder(order.orderNo)
-      if (o) setOrder(o)
-      refreshHistory()
-    } catch (e) {
-      if (e?.authRequired) handleAuthLost(e)
-      else setRefreshError(e?.message || 'Could not refresh the order')
-    } finally {
-      setRefreshing(false)
-    }
-  }, [order?.orderNo, handleAuthLost, refreshHistory])
-
-  // Customer cancels the order shown in the detail view (server allows it only before dispatch).
-  // Resolves to { message } on success; a 409 re-renders the order's current state and rethrows
-  // so the view shows the server message; a 401/403 returns to sign-in.
-  const handleCancelOrder = useCallback(async () => {
-    if (!order?.orderNo) return null
-    setRefreshError('')
-    try {
-      const r = await cancelOrder(order.orderNo)
-      if (r.order) setOrder(r.order)
-      refreshHistory()
-      return { message: r.alreadyCancelled ? r.message : 'Your order has been cancelled.' }
-    } catch (e) {
-      if (e?.authRequired) {
-        handleAuthLost(e)
-        return null
-      }
-      if (e?.order) {
-        setOrder(e.order)
-        refreshHistory()
-      }
-      throw e
-    }
-  }, [order?.orderNo, handleAuthLost, refreshHistory])
-
-  const handleOpenOrder = useCallback(
-    async (orderNo) => {
-      try {
-        const o = await fetchOrder(orderNo)
-        setOrder(o)
-        setJustPlaced(false)
-        setRefreshError('')
-        setView('order')
-        window.scrollTo({ top: 0, behavior: 'instant' })
-      } catch (e) {
-        if (e?.authRequired) handleAuthLost(e)
-        else setToast({ type: 'error', text: e?.message || 'Could not load the order' })
-      }
-    },
-    [handleAuthLost],
   )
 
   // Toast auto-dismiss.
@@ -601,7 +510,7 @@ export default function App() {
   if (!data) {
     return (
       <div className="pm min-h-screen bg-[#faf9f6]" data-page-mode={mode}>
-        <ShowcaseNav categories={[]} user={user} caps={caps} onLogout={handleLogout} onOpenOrders={handleOpenOrders} currentView="catalogue" canSeeOrders={false} projectMode={!!projectNo}>
+        <ShowcaseNav categories={[]} user={user} caps={caps} onLogout={handleLogout} projectMode={!!projectNo}>
           {projectNo && <ProjectBar editor={editor} backUrl={params.returnUrl} ctx={projectCtx} projectNo={projectNo} onRetry={() => loadProjectCtx(projectNo, caps)} />}
         </ShowcaseNav>
         <GridSkeleton label={projectNo ? `Loading project ${projectNo}…` : 'Loading the Catalog…'} />
@@ -622,8 +531,6 @@ export default function App() {
   })
   const imageCount = totalImages.size
 
-  // Orders placed earlier (before the Catalog became browse-only) stay readable for the roles that placed them. Nothing can be ordered here.
-  const canSeeOrders = can('order.place') && !projectNo
   const canSeePrice = can('price.view')
   // The project cover's tiles: its own numbers, from the project's curated list and the draft sheet.
   const draftLines = Array.isArray(projectCtx?.sheet?.lines) ? projectCtx.sheet.lines : []
@@ -651,8 +558,6 @@ export default function App() {
     if (projectNo || !editor || !requestable || isHiddenProduct(product)) return undefined
     return { onAsk: () => setAsking(product), requested: requestsFor(product.id, requestable) }
   }
-  const onOrder = view === 'order'
-  const onOrders = view === 'orders'
 
   return (
     <div className="pm min-h-screen bg-[#faf9f6]">
@@ -661,9 +566,6 @@ export default function App() {
         user={user}
         caps={caps}
         onLogout={handleLogout}
-        onOpenOrders={handleOpenOrders}
-        currentView={view}
-        canSeeOrders={canSeeOrders}
         projectMode={!!projectNo}
       >
         {/* Project mode: the project bar. Rides with the sticky header. The Catalog has no project bar. */}
@@ -680,36 +582,6 @@ export default function App() {
         )}
       </ShowcaseNav>
 
-      {onOrders ? (
-        <OrdersView
-          onShowOrder={handleShowOrder}
-          onAuthLost={handleAuthLost}
-          onLoaded={setHistory}
-          onBack={() => {
-            setView('catalogue')
-            window.scrollTo({ top: 0, behavior: 'instant' })
-          }}
-        />
-      ) : onOrder ? (
-        <OrderView
-          key={order?.orderNo || 'none'}
-          order={order}
-          onCancel={handleCancelOrder}
-          history={history}
-          onOpenOrder={handleOpenOrder}
-          onOpenOrders={handleOpenOrders}
-          onRefresh={handleRefreshOrder}
-          refreshing={refreshing}
-          refreshError={refreshError}
-          justPlaced={justPlaced}
-          productsById={productsById}
-          onBack={() => {
-            setView('catalogue')
-            window.scrollTo({ top: 0, behavior: 'instant' })
-          }}
-          onPrint={() => window.print()}
-        />
-      ) : (
         <>
           {mode === 'project' && (
             <>
@@ -717,8 +589,12 @@ export default function App() {
               <CategoryPills categories={categories} />
             </>
           )}
-          {mode === 'catalog' && (
-            <CatalogHeader productCount={totalProducts} categoryCount={categories.length} editor={editor} invalidLink={params.invalid} />
+          {mode === 'catalog' && params.invalid && (
+            <div className="mx-auto max-w-[1400px] px-5 pt-5 lg:px-10">
+              <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-[12px] text-[#b45309]">
+                That project link is not valid. You are looking at the Catalog.
+              </p>
+            </div>
           )}
 
           {/* Project-mode only: the short price note stays near the project hero. The full catalog disclaimer is at the bottom. */}
@@ -778,7 +654,6 @@ export default function App() {
             <CatalogNotes text={meta?.disclaimer} />
           )}
         </>
-      )}
 
       {/* Footer (not inside the Portal's project page); hidden while the project loads or shows a message */}
       {(mode === 'project' || mode === 'catalog') && (
@@ -798,7 +673,6 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setView('catalogue')
                 window.scrollTo({ top: 0, behavior: 'instant' })
               }}
               className="transition hover:text-stone-900"
@@ -905,23 +779,5 @@ export default function App() {
         </div>
       )}
     </div>
-  )
-}
-
-// The Catalog's slim header in the Portal style: what the page is and how to get a product into a project.
-function CatalogHeader({ productCount, categoryCount, editor, invalidLink }) {
-  return (
-    <section className="pm-summary" aria-label="Catalog">
-      <div className="pm-summary-in mx-auto max-w-[1400px] px-5 py-3 lg:px-10">
-        <div>
-          <h1 className="text-[18px] font-semibold text-[#111418]">Catalog</h1>
-          <p>
-            {`${productCount} ${productCount === 1 ? 'product' : 'products'} · ${categoryCount} ${categoryCount === 1 ? 'category' : 'categories'} · `}
-            {editor ? 'Browse only. To use a product in a project, ask Cyndi to add it to the project\'s Showcase.' : 'Browse only.'}
-          </p>
-          {invalidLink && <p role="alert" className="text-[#b45309]">That project link is not valid. You are looking at the Catalog.</p>}
-        </div>
-      </div>
-    </section>
   )
 }
