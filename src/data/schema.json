@@ -27,7 +27,7 @@
       "gallery": "Gallery image URLs (array) — clicking the main image opens the lightbox",
       "colors": "Colours [{name, hex, image}] — every colour is shown on the card, wrapping onto extra rows",
       "sizes": "Sizes (array)",
-      "pricing": "Tiered pricing [{quantity, price}]",
+      "pricing": "Price options [{label, quantity, price}] — label is the text shown on the card (size/style), quantity is only for order calculations",
       "priceIncludes": "Decoration included in the price",
       "priceNotes": "Price notes (array)",
       "currency": "Currency symbol — $, ¥ or €",
@@ -39,7 +39,7 @@
   "notes": [
     "Image paths start with / and map to the public/ folder, e.g. public/images/products/totes/x.jpg → /images/products/totes/x.jpg",
     "Every colour swatch is shown; long colour lists wrap onto extra rows",
-    "Write prices in ascending quantity order — the front end renders them as a tier table",
-    "spec / moq / leadTime are shown on the product card under the description"
+    "Write price options in the order they should appear; label is the text shown before the price (e.g. S–XL, Blank, Black), quantity stays numeric for order pricing",
+    "spec / materials / sizes / moq / leadTime are shown on the product card, with MOQ and lead time directly below Sizes"
   ]
 }

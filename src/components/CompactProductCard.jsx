@@ -6,7 +6,7 @@ import { TierPills } from './CardParts.jsx'
 
 /**
  * Compact product card — product name plus the quoting essentials:
- * image, MOQ, lead time, colours, sizes and the quantity price table.
+ * image, colours, sizes, MOQ / lead time and price labels.
  * Description, features, materials, spec and price-notes are intentionally omitted.
  * Shares ProductImage / ColorSwatches / quantity-table styling with ProductCard.
  */
@@ -30,11 +30,6 @@ export default function CompactProductCard({ product, onOpenGallery, ask }) {
         <div className="quote-thumbnail-container text-center">
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
             <CardImage gallery={gallery} src={mainImage} alt={product.name} label={`View ${product.name} images`} onOpen={onOpenGallery} />
-            {gallery.length > 1 && (
-              <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
-                {gallery.length} photos
-              </span>
-            )}
           </div>
           {ask && (
             <div className="cart-action flex justify-center pt-2.5">
@@ -47,21 +42,6 @@ export default function CompactProductCard({ product, onOpenGallery, ask }) {
           <h5 className="quote-name-text mt-2 text-[13px] font-bold leading-snug text-stone-900">
             {product.name}
           </h5>
-
-          {(product.moq || product.leadTime) && (
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-              {product.moq ? (
-                <p className="text-[12px] text-stone-500">
-                  <span className="font-bold text-stone-700">MOQ:</span> {product.moq} pcs
-                </p>
-              ) : null}
-              {product.leadTime ? (
-                <p className="text-[12px] text-stone-500">
-                  <span className="font-bold text-stone-700">Lead time:</span> {product.leadTime} days
-                </p>
-              ) : null}
-            </div>
-          )}
 
           <ColorSwatches
             colors={product.colors}
@@ -88,7 +68,22 @@ export default function CompactProductCard({ product, onOpenGallery, ask }) {
             </p>
           </div>
 
-          <TierPills pricing={pricing} currency={product.currency} />
+          {(product.moq || product.leadTime) && (
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+              {product.moq ? (
+                <p className="text-[12px] text-stone-500">
+                  <span className="font-bold text-stone-700">MOQ:</span> {product.moq} pcs
+                </p>
+              ) : null}
+              {product.leadTime ? (
+                <p className="text-[12px] text-stone-500">
+                  <span className="font-bold text-stone-700">Lead time:</span> {product.leadTime} days
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <TierPills pricing={pricing} currency={product.currency} sizes={product.sizes} />
         </div>
       </div>
     </div>

@@ -43,17 +43,28 @@ export function DescriptionBlock({ description = '', features = [] }) {
     </div>
   )
 }
-/** Quantity price tiers as one row of small pills (the caller passes [] without price.view). */
-export function TierPills({ pricing = [], currency }) {
+/** Price labels as one row of small pills: an explicit label wins, then matching sizes, then the legacy quantity tier. */
+export function TierPills({ pricing = [], currency, sizes = [] }) {
   if (!pricing.length) return null
   const symbol = currencySymbol(currency)
+  const sizeList = (Array.isArray(sizes) ? sizes : []).filter(Boolean).map(String)
   return (
-    <ul className="sc-tierpills mt-2 flex flex-wrap gap-1" aria-label="Quantity prices">
-      {pricing.map((t) => (
-        <li key={t.quantity} className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-700">
-          <span className="text-stone-500">{pricing.length === 1 ? 'Qty ' : ''}{t.quantity}{pricing.length === 1 ? '' : '+'}</span> · <b className="font-semibold">{symbol}{formatAmount(t.price)}</b>
-        </li>
-      ))}
+    <ul className="sc-tierpills mt-2 flex flex-wrap gap-1" aria-label="Price options">
+      {pricing.map((t, i) => {
+        const label = String(t?.label ?? '').trim()
+        let prefix = label
+        if (!prefix && sizeList.length === pricing.length) prefix = sizeList[i] || ''
+        if (!prefix && pricing.length === 1 && sizeList.length) prefix = sizeList.join(' · ')
+        if (!prefix) {
+          const q = String(t?.quantity ?? '').trim()
+          prefix = q ? `${pricing.length === 1 ? 'Qty ' : ''}${q}${pricing.length === 1 ? '' : '+'}` : ''
+        }
+        return (
+          <li key={`${label || t?.quantity || ''}-${i}`} className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-700">
+            {prefix && <span className="text-stone-500">{prefix} · </span>}<b className="font-semibold">{symbol}{formatAmount(t.price)}</b>
+          </li>
+        )
+      })}
     </ul>
   )
 }

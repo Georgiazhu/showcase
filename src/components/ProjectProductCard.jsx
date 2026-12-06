@@ -38,11 +38,6 @@ export default function ProjectProductCard({ product, pick, onOpenGallery, canSe
                 Out of stock
               </span>
             )}
-            {gallery.length > 1 && (
-              <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-sm">
-                {gallery.length} photos
-              </span>
-            )}
           </div>
 
           <div className="cart-action pt-2.5">
