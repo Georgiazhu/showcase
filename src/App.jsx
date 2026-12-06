@@ -723,13 +723,18 @@ export default function App() {
         />
       ) : (
         <>
-          {projectNo && projectCtx?.status === 'ready' ? (
+          {projectNo && projectCtx?.status === 'ready' && (
             <>
               <ProjectHero left={summaryLeft} right={summaryRight} />
               <CategoryPills categories={categories} />
             </>
-          ) : (
-            <CatalogHeader productCount={totalProducts} categoryCount={categories.length} editor={editor} invalidLink={params.invalid} />
+          )}
+          {!projectNo && params.invalid && (
+            <div className="mx-auto max-w-[1400px] px-5 pt-5 lg:px-10">
+              <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-[12px] text-[#b45309]">
+                That project link is not valid. You are looking at the Showcase.
+              </p>
+            </div>
           )}
 
           {/* Project-mode only: the short price note stays near the project hero. The full catalog disclaimer is at the bottom. */}
@@ -807,7 +812,7 @@ export default function App() {
               }}
               className="transition hover:text-stone-900"
             >
-              {projectNo ? 'Showcase' : 'Catalog'}
+              Showcase
             </button>
             <a href="/" className="transition hover:text-stone-900">
               Home
@@ -910,23 +915,5 @@ export default function App() {
         </div>
       )}
     </div>
-  )
-}
-
-// The Catalog's slim header in the Portal style: what the page is and how to get a product into a project.
-function CatalogHeader({ productCount, categoryCount, editor, invalidLink }) {
-  return (
-    <section className="pm-summary" aria-label="Catalog">
-      <div className="pm-summary-in mx-auto max-w-[1400px] px-5 py-3 lg:px-10">
-        <div>
-          <h1 className="text-[18px] font-semibold text-[#111418]">Catalog</h1>
-          <p>
-            {`${productCount} ${productCount === 1 ? 'product' : 'products'} · ${categoryCount} ${categoryCount === 1 ? 'category' : 'categories'} · `}
-            {editor ? 'Browse only. To use a product in a project, ask Cyndi to add it to the project\'s Showcase.' : 'Browse only.'}
-          </p>
-          {invalidLink && <p role="alert" className="text-[#b45309]">That project link is not valid. You are looking at the Catalog.</p>}
-        </div>
-      </div>
-    </section>
   )
 }
