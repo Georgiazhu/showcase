@@ -23,3 +23,8 @@ test('every card variant uses the shared swatch component', () => {
   assert.match(read('src/components/CardDetails.jsx'), /<ColorSwatches/)
   assert.match(read('src/components/CompactProductCard.jsx'), /<ColorSwatches/)
 })
+
+test('the Catalog has no "Your orders" UI', () => {
+  const app = read('src/App.jsx') + read('src/components/ShowcaseNav.jsx')
+  assert.doesNotMatch(app, /Your orders|OrdersView|OrderView|data\/orders\.js/)
+})

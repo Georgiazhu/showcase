@@ -3,7 +3,7 @@ import PortalNav from './PortalNav.jsx'
 
 /**
  * Catalog / project Showcase navigation — the Portal nav (PortalNav) plus, on the Catalog, the category directory.
- * The Catalog is browse-only: no cart button. "Your orders" lists orders placed before (roles with order.place).
+ * The Catalog is browse-only: no cart button.
  *
  * Layout note: the category directory and the account controls used to share a
  * single row, so a long category name ("Mid-Tier & Premium Zip-Up Jacket") ran
@@ -16,9 +16,6 @@ export default function ShowcaseNav({
   user = null,
   caps = [],
   onLogout,
-  onOpenOrders,
-  currentView = 'catalogue',
-  canSeeOrders = false,
   projectMode = false,
   children = null,
 }) {
@@ -60,8 +57,8 @@ export default function ShowcaseNav({
       <PortalNav caps={caps} user={user} onLogout={onLogout} current={projectMode ? 'projects' : 'catalog'} />
 
       {/* Row 2 — category directory, full width, scrolls sideways.
-          Hidden on the order and orders views, which have their own structure. */}
-      {currentView === 'catalogue' && !projectMode && (
+          Hidden in project mode. */}
+      {!projectMode && (
       <div className="sc-catrow border-b border-stone-200/80 bg-[#f2efe9]">
         <nav className="mx-auto max-w-[1400px] px-5 lg:px-10">
           <ul
@@ -87,20 +84,12 @@ export default function ShowcaseNav({
                 </li>
               )
             })}
-            {canSeeOrders && (
-            <li className="ml-auto flex shrink-0 items-center gap-2 pl-4">
-              <button type="button" onClick={onOpenOrders}
-                className="rounded-full border border-stone-300 px-3 py-1.5 text-[12px] font-medium text-stone-700 hover:border-stone-900">
-                Your orders
-              </button>
-            </li>
-            )}
           </ul>
         </nav>
       </div>
       )}
 
-      {currentView === 'catalogue' && !projectMode && open && (
+      {!projectMode && open && (
         <div className="border-b border-stone-200 bg-white px-5 py-3 lg:hidden">
           <ul className="space-y-1">
             {categories.map((c) => (
