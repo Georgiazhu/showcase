@@ -43,25 +43,30 @@ export function DescriptionBlock({ description = '', features = [] }) {
     </div>
   )
 }
-/** Price labels as one row of small pills: an explicit label wins, then matching sizes, then the legacy quantity tier. */
+/** Price pills: sizes are already shown above, so size-driven products show only the price. */
 export function TierPills({ pricing = [], currency, sizes = [] }) {
   if (!pricing.length) return null
   const symbol = currencySymbol(currency)
   const sizeList = (Array.isArray(sizes) ? sizes : []).filter(Boolean).map(String)
+  const sizeDriven = sizeList.length > 0
   return (
     <ul className="sc-tierpills mt-2 flex flex-wrap gap-1" aria-label="Price options">
       {pricing.map((t, i) => {
-        const label = String(t?.label ?? '').trim()
-        let prefix = label
-        if (!prefix && sizeList.length === pricing.length) prefix = sizeList[i] || ''
-        if (!prefix && pricing.length === 1 && sizeList.length) prefix = sizeList.join(' · ')
-        if (!prefix) {
+        let prefix = String(t?.label ?? '').trim()
+        // A label that only repeats the Sizes line adds no value.
+        if (prefix && sizeList.includes(prefix)) prefix = ''
+        if (prefix && pricing.length === 1 && prefix === sizeList.join(' · ')) prefix = ''
+        // Clothing / one-size products need no prefix at all — the price is enough.
+        if (!prefix && sizeDriven) prefix = ''
+        // Products without a size line can still use the legacy quantity tier.
+        if (!prefix && !sizeDriven) {
           const q = String(t?.quantity ?? '').trim()
           prefix = q ? `${pricing.length === 1 ? 'Qty ' : ''}${q}${pricing.length === 1 ? '' : '+'}` : ''
         }
         return (
-          <li key={`${label || t?.quantity || ''}-${i}`} className="rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-700">
-            {prefix && <span className="text-stone-500">{prefix} · </span>}<b className="font-semibold">{symbol}{formatAmount(t.price)}</b>
+          <li key={`${prefix || t?.quantity || ''}-${i}`} className="inline-flex items-baseline gap-1 rounded-full border border-stone-300 bg-stone-50 px-2.5 py-1 text-[12px] text-stone-700">
+            {prefix && <span className="text-[11px] text-stone-500">{prefix} ·</span>}
+            <b className="text-[13px] font-bold tracking-tight text-stone-900">{symbol}{formatAmount(t.price)}</b>
           </li>
         )
       })}
