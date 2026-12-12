@@ -71,7 +71,7 @@ export default function App() {
   const [gallery, setGallery] = useState({ images: [], index: null, title: '' })
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(null)
-  // 'checking' | 'error' | 'anon' | 'noaccess' | 'authed'
+  // 'checking' | 'error' | 'anon' | 'noaccess' | 'unavailable' (a role without catalog.view) | 'authed'
   const [authState, setAuthState] = useState('checking')
   const [user, setUser] = useState(null)
   // What this account may do (from the server, GET /api/showcase/auth). The page only shows controls the role
@@ -200,6 +200,11 @@ export default function App() {
       // Signed in, but not a member of a company (a public sign-up): say so, do not loop back to the sign-in form.
       if (!s.member) {
         setAuthState('noaccess')
+        return
+      }
+      // A member without catalog.view (the design team) has no Catalog or project Showcase: a neutral page, nothing is requested.
+      if (!(s.capabilities || []).includes('catalog.view')) {
+        setAuthState('unavailable')
         return
       }
       // Project mode only with ?project=; it becomes the project "Ask Cyndi" preselects.
@@ -421,6 +426,29 @@ export default function App() {
     )
   }
 
+  if (authState === 'unavailable') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
+        <div className="max-w-md">
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-400">Catalog</p>
+          <h1 className="mt-3 text-2xl font-semibold text-stone-900">Not available for your role</h1>
+          <p className="mt-2 text-sm text-stone-500">This page is not part of your access. You can review and approve mockups in the portal.</p>
+          <a
+            href="/portal/dashboard/"
+            className="mt-5 inline-block rounded-full bg-stone-900 px-5 py-2 text-[13px] font-medium text-white transition hover:bg-stone-700"
+          >
+            Open the portal
+          </a>
+          <button
+            onClick={handleLogout}
+            className="ml-2 mt-5 rounded-full border border-stone-300 px-5 py-2 text-[13px] font-medium text-stone-700 transition hover:bg-stone-100"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    )
+  }
   if (authState === 'noaccess') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-6 text-center">
