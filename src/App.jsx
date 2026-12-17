@@ -604,7 +604,7 @@ export default function App() {
           )}
           {/* Products — Kotis .showcase-products-wrapper (only when the list is there) */}
           {(mode === 'project' || mode === 'catalog') && (
-          <div className="showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10">
+          <div className={`showcase-products-wrapper mx-auto max-w-[1400px] px-5 pb-24 lg:px-10${data.uniformCovers ? ' sc-uniform' : ''}`}>
             {mode === 'project' && !categories.length && (
               <p className="pt-14 text-center text-sm text-stone-500">Cyndi has not added products to this Showcase yet.</p>
             )}

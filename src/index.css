@@ -297,3 +297,36 @@ body:has(.pm) { background-color: #f6f7f9; }
 }
 /* ======== Loading states (project shell and Catalog skeleton): cool grey blocks; the pulse comes from Tailwind's motion-safe:animate-pulse ======== */
 .pm .sc-skel { display: block; background-color: #e7e9ee; }
+
+/* Give every card a stable frame, including placeholders and swatch photos. */
+.sc-uniform .sc-compact .detail-wrapper {
+  width: min(100%, 306.667px);
+  aspect-ratio: 4 / 3;
+  align-self: center;
+  min-height: 0;
+  flex: none;
+  background: white;
+}
+.sc-uniform .detail-wrapper > div,
+.sc-uniform .detail-wrapper button.cursor-zoom-in,
+.sc-uniform .sc-compact .detail-wrapper img,
+.sc-uniform .sc-compact .sc-noimg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+}
+.sc-uniform .detail-wrapper img { display: block; }
+/* Prepared artwork already has breathing room. Pad unframed photos only. */
+.sc-uniform .detail-wrapper img:not([src^="/api/showcase/media?"]) {
+  padding: min(6%, 18px) min(8%, 24px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sc-uniform .detail-wrapper:not(:hover):not(:focus-within) button.absolute { opacity: 0; }
+}
+@media (hover: none) {
+  .sc-uniform .detail-wrapper button.absolute { width: 24px; height: 24px; }
+  .sc-uniform .detail-wrapper button[aria-label="Previous image"] { left: 1px; }
+  .sc-uniform .detail-wrapper button[aria-label="Next image"] { right: 1px; }
+}

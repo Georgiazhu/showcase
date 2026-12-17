@@ -22,5 +22,10 @@ export async function fetchShowcase() {
   if (!data || !Array.isArray(data.categories) || !data.categories.length) {
     throw new Error('empty payload')
   }
-  return { meta: data.meta || localData.meta, categories: data.categories, source: 'api' }
+  return {
+    meta: data.meta || localData.meta,
+    categories: data.categories,
+    source: 'api',
+    uniformCovers: res.headers?.get('X-Showcase-Layout') === 'uniform',
+  }
 }
