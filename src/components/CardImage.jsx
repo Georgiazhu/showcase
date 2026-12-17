@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import ProductImage from './ProductImage.jsx'
 /**
  * The picture area of a product card. Several photos get small previous / next
@@ -7,33 +7,36 @@ import ProductImage from './ProductImage.jsx'
  * Without any photograph it is only the "Image pending" tile: no button, no
  * role, no tabindex, no zoom cursor, no lightbox.
  */
-export default function CardImage({ gallery = [], src, alt, label, onOpen }) {
-  const images = useMemo(() => (Array.isArray(gallery) ? gallery.filter(Boolean) : []), [gallery])
-  const srcIndex = images.indexOf(src)
-  const [viewIndex, setViewIndex] = useState(srcIndex >= 0 ? srcIndex : null)
-  const [failedSrc, setFailedSrc] = useState('')
-
-  useEffect(() => {
-    const i = images.indexOf(src)
-    setViewIndex(i >= 0 ? i : null)
-    setFailedSrc('')
-  }, [images, src])
-
+export default function CardImage({ gallery = [], src, cover, preview, alt, label, onOpen }) {
+  // A reframed cover represents the first original photo. Keep that photo
+  // as the zoom target without duplicating the slide in the carousel.
+  const photos = Array.isArray(gallery) ? gallery.filter(Boolean) : []
+  const framed = cover?.startsWith('/api/showcase/media?id=cv-') && photos.length && !photos.includes(cover)
+  const primary = framed ? photos[0] : cover
+  const selected = src === cover ? primary : src
+  const slides = [...new Set([...photos, selected, primary].filter(Boolean))]
+  const [view, setView] = useState(null)
+  const [failed, setFailed] = useState(() => new Set())
+  const thumb = preview && !failed.has(preview) ? preview : undefined
+  const display = photo => (photo === primary ? [thumb, cover, photo] : [photo])
+    .find(url => url && !failed.has(url))
+  const images = slides.filter(display)
+  const current = images.includes(view) ? view : selected
+  const currentIndex = Math.max(0, images.indexOf(current))
+  const shown = display(images[currentIndex])
   const hasCarousel = images.length > 1
-  const currentIndex = viewIndex != null && viewIndex < images.length ? viewIndex : srcIndex >= 0 ? srcIndex : 0
-  const shown = hasCarousel && viewIndex != null ? images[viewIndex] : src || images[0]
-  if (!shown || failedSrc === shown) return <div className="sc-noimg-wrap overflow-hidden rounded-xl bg-white"><ProductImage key={shown || 'empty'} src={shown} alt={alt} /></div>
+  if (!shown) return <div className="sc-noimg-wrap overflow-hidden rounded-xl bg-white"><ProductImage alt={alt} /></div>
 
   const go = (delta) => (e) => {
     e.stopPropagation()
-    setFailedSrc('')
-    setViewIndex((currentIndex + delta + images.length) % images.length)
+    setView(images[(currentIndex + delta + images.length) % images.length])
   }
+  const open = () => onOpen?.(images, currentIndex, '', thumb ? { src: primary, url: thumb } : undefined)
 
   return (
     <div className="relative w-full">
-      <button type="button" onClick={() => onOpen?.(images, currentIndex)} className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-white" aria-label={label}>
-        <ProductImage key={shown} src={shown} alt={alt} onFail={() => setFailedSrc(shown)} />
+      <button type="button" onClick={open} className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-white" aria-label={label}>
+        <ProductImage key={shown} src={shown} alt={alt} onFail={() => setFailed(old => new Set(old).add(shown))} />
       </button>
       {hasCarousel && (
         <>

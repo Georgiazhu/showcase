@@ -1,10 +1,26 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+function ZoomPhoto({ src, preview, alt }) {
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const style = "max-h-[78vh] max-w-full rounded-lg bg-white object-contain shadow-2xl"
+  const waiting = preview && !ready
+  return (
+    <>
+      {waiting && <img src={preview} alt={alt} className={style} style={{ width: 'min(84vw, 896px, 104vh)' }} />}
+      {!failed && <img src={src} alt={waiting ? '' : alt} loading="eager" fetchPriority="high"
+        onLoad={() => setReady(true)} onError={() => setFailed(true)}
+        className={waiting ? 'absolute h-px w-px opacity-0' : style} />}
+      {failed && !preview && <p className="p-6 text-white">Image unavailable</p>}
+    </>
+  )
+}
 
 /**
  * Image lightbox — mirrors Kotis QuoteModal:
  * Click the main image to open; ← → to navigate, Esc to close, click outside to dismiss.
  */
-export default function GalleryModal({ images, index, onClose, onNavigate, title }) {
+export default function GalleryModal({ images, index, onClose, onNavigate, title, preview }) {
   const closeRef = useRef(null)
 
   useEffect(() => {
@@ -48,15 +64,8 @@ export default function GalleryModal({ images, index, onClose, onNavigate, title
       </button>
 
       <div className="relative flex max-h-full max-w-4xl flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
-        <img
-          src={images[index]}
-          alt={title || `Product image ${index + 1} of ${images.length}`}
-          // The lightbox opens on top of the page, so the browser may never
-          // count it as in-viewport - load it eagerly or the modal opens blank.
-          loading="eager"
-          decoding="async"
-          className="max-h-[78vh] max-w-full rounded-lg bg-white object-contain shadow-2xl"
-        />
+        <ZoomPhoto key={images[index]} src={images[index]} preview={images[index] === preview?.src ? preview?.url : undefined}
+          alt={title || `Product image ${index + 1} of ${images.length}`} />
         {title && (
           <p className="text-center text-[13px] font-semibold text-white/90">{title}</p>
         )}
@@ -94,7 +103,7 @@ export default function GalleryModal({ images, index, onClose, onNavigate, title
                     aria-label={`Go to image ${i + 1}`}
                     aria-current={i === index}
                   >
-                    <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <img src={src === preview?.src ? preview.url : src} alt="" className="h-full w-full bg-white object-contain" loading="lazy" fetchPriority="low" />
                   </button>
                 ))}
               </div>

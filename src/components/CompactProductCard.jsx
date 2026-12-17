@@ -29,7 +29,7 @@ export default function CompactProductCard({ product, onOpenGallery, ask }) {
       <div className="quote-detail-content h-full rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,31,58,0.04)] transition hover:border-stone-300 hover:shadow-[0_10px_28px_rgba(15,31,58,0.08)]">
         <div className="quote-thumbnail-container text-center">
           <div className="detail-wrapper relative overflow-hidden rounded-xl">
-            <CardImage gallery={gallery} src={mainImage} alt={product.name} label={`View ${product.name} images`} onOpen={onOpenGallery} />
+            <CardImage key={mainImage} gallery={gallery} cover={product.image} preview={product.coverPreview} src={mainImage} alt={product.name} label={`View ${product.name} images`} onOpen={onOpenGallery} />
           </div>
           {ask && (
             <div className="cart-action flex justify-center pt-2.5">

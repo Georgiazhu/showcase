@@ -28,7 +28,8 @@ export default function ProductImage({ src, alt, onFail }) {
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={src.startsWith('data:') ? 'eager' : 'lazy'}
+      decoding="async"
       onError={() => { setFailed(true); onFail?.() }}
       className="aspect-[4/5] w-full object-cover transition duration-500 hover:scale-[1.03]"
     />

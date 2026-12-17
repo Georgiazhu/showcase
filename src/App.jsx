@@ -229,8 +229,8 @@ export default function App() {
   }, [])
 
 
-  const openGallery = useCallback((images, index = 0, title = '') => {
-    setGallery({ images: images || [], index, title })
+  const openGallery = useCallback((images, index = 0, title = '', preview) => {
+    setGallery({ images: images || [], index, title, preview })
   }, [])
 
   const closeGallery = useCallback(() => {
@@ -699,6 +699,7 @@ export default function App() {
         images={gallery.images}
         index={gallery.index}
         title={gallery.title}
+        preview={gallery.preview}
         onClose={closeGallery}
         onNavigate={navigate}
       />

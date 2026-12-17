@@ -319,7 +319,7 @@ body:has(.pm) { background-color: #f6f7f9; }
 }
 .sc-uniform .detail-wrapper img { display: block; }
 /* Prepared artwork already has breathing room. Pad unframed photos only. */
-.sc-uniform .detail-wrapper img:not([src^="/api/showcase/media?"]) {
+.sc-uniform .detail-wrapper img:not([src^="/api/showcase/media?"]):not([src^="data:image/webp;"]) {
   padding: min(6%, 18px) min(8%, 24px);
 }
 @media (hover: hover) and (pointer: fine) {
