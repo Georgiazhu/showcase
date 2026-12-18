@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { backToShortlistUrl } from '../data/selection.js'
 /**
  * "Shortlist · PRJ-..": in project mode this is the Showcase's cart. It lists the PRODUCTS of the project's DRAFT selection sheet
- * (picture, name, note), lets an editor remove one, and shows how many products it holds. No quantities, colours, sizes or prices:
+ * (picture, name, note), lets an editor remove one, and shows how many products it holds. No quantities, sizes or prices:
  * those are chosen in the Portal when a purchase order is placed. "Review & submit" leaves the page for the Portal's Shortlist step
  * (top window, also from inside the Portal's frame). No checkout, shipping or payment.
  * Read-only (viewers, a submitted sheet): the same list without controls and with the reason.
@@ -71,6 +71,7 @@ export default function ShortlistDrawer({ projectNo, title, sheet, editable, can
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-medium leading-snug text-stone-900">{name}</p>
                       {off ? <p className="text-[11px] font-medium text-[#b7410e]">No longer offered. Remove it before submitting.</p> : null}
+                      {!!l.colorNames?.length && <p className="sc-later">{l.colorNames.join(', ')}</p>}
                       {l.note ? <p className="mt-0.5 text-[11px] italic text-stone-500">{l.note}</p> : null}
                       <div className="mt-2 flex items-center gap-3">
                         {editable && (

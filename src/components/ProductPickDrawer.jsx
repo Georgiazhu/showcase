@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_NOTE } from '../data/picking.js'
 /**
  * The "Add to shortlist" drawer of one product (project mode). Same size, position and style as the Shortlist drawer; never open together.
- * The Shortlist holds PRODUCTS only: colours, sizes and quantities are chosen in the Portal when a purchase order is placed.
+ * The Shortlist holds PRODUCTS only: sizes and quantities are chosen in the Portal when a purchase order is placed.
  *  1. edit      the product (picture, name, SKU, MOQ, lead time, colours and sizes it comes in), an optional note, one primary button:
  *               "Add to shortlist" (not on it yet) or "Save note" (on it, the note changed). "On shortlist" shows when it is on it.
  *  2. done      "Added to your Shortlist" with "Continue browsing" and "Open Shortlist".
@@ -40,7 +40,12 @@ export default function ProductPickDrawer({ product, item, line, editable, reaso
   const draftNote = line?.note || ''
   const note = noteText === null ? draftNote : noteText
   const noteTooLong = note.length > MAX_NOTE
-  const noteChanged = note.trim() !== draftNote.trim()
+  const [selection, setSelection] = useState(null)
+  const palette = item?.colors || []
+  const original = line?.colorIds || []
+  const chosen = selection ?? original.filter(id => palette.some(c => c.id === id))
+  const missingColor = palette.length > 0 && !chosen.length
+  const noteChanged = note.trim() !== draftNote.trim() || JSON.stringify(chosen) !== JSON.stringify(original)
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && !busyRef.current) closeFn.current()
@@ -64,8 +69,8 @@ export default function ProductPickDrawer({ product, item, line, editable, reaso
     if (r.ok) { setDone(doneText); setView('done'); setNoteText(null) }
     else { setError(r.text || 'Could not save.'); setView('edit') }
   }
-  const add = () => run(() => onAdd(note.trim()), 'Added to your Shortlist')
-  const saveNote = () => run(() => onSaveNote(note.trim()), 'Note saved')
+  const add = () => run(() => onAdd(note.trim(), chosen), 'Added to your Shortlist')
+  const saveNote = () => run(() => onSaveNote(note.trim(), chosen), 'Changes saved')
   const remove = () => run(() => onRemove(), `${product.name} removed from your Shortlist`)
   const askRemove = () => { setError(''); if (draftNote.trim()) setView('remove'); else remove() }
   const secondary = 'sc-secondary rounded-full border border-stone-300 px-4 py-2 text-[12px] font-medium text-stone-700 transition hover:border-stone-900 disabled:cursor-not-allowed disabled:opacity-50'
@@ -87,7 +92,7 @@ export default function ProductPickDrawer({ product, item, line, editable, reaso
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {error && <p className="sc-error mb-3 rounded-lg bg-[#fef3f2] px-3 py-2 text-[12px] text-[#b42318]" role="alert">{error}</p>}
-          {(colours.length > 0 || sizes.length > 0) && view !== 'done' && (
+          {(colours.length > 0 || sizes.length > 0) && !editable && view !== 'done' && (
             <dl className="sc-variants mb-3 space-y-1 text-[12px] text-stone-600">
               {colours.length > 0 && <div><dt className="inline font-semibold text-stone-700">Colours: </dt><dd className="inline">{colours.join(', ')}</dd></div>}
               {sizes.length > 0 && <div><dt className="inline font-semibold text-stone-700">Sizes: </dt><dd className="inline">{sizes.join(', ')}</dd></div>}
@@ -97,11 +102,23 @@ export default function ProductPickDrawer({ product, item, line, editable, reaso
             <>
               {reason && <p className="sc-reason mb-3 rounded-lg bg-[#fdf3ea] px-3 py-2 text-[12px] text-[#b7410e]" role="status">{reason}</p>}
               <p className="py-2 text-[13px] text-stone-700">{onList ? 'This product is on the Shortlist.' : 'This product is not on the Shortlist.'}</p>
+              {!!line?.colorNames?.length && <p className="sc-later">Selected: {line.colorNames.join(', ')}</p>}
               {onList && draftNote && <p className="sc-review-note text-[12px] text-stone-600"><b className="font-semibold text-stone-700">Note:</b> {draftNote}</p>}
             </>
           ) : view === 'edit' ? (
             <>
-              <p className="mb-3 text-[12px] text-stone-500">Colours, sizes and quantities are chosen when you place a purchase order, after the designs are approved.</p>
+              {palette.length > 0 && <fieldset className="sc-col">
+                <legend>Color *</legend>
+                <p>Select one or more colors.</p>
+                <div className="sc-options">{palette.map(({id, name, hex}) => {
+                  const selected = chosen.includes(id)
+                  return <button key={id} type="button" disabled={busy} aria-pressed={selected}
+                    onClick={() => setSelection(selected ? chosen.filter(x => x !== id) : [...chosen, id])}>
+                    <span style={{ backgroundColor: hex }} />{name || id}
+                  </button>
+                })}</div>
+              </fieldset>}
+              <p className="sc-later">Choose sizes and quantities when you place your order.</p>
               <label className="block text-[12px] text-stone-600">
                 Note (optional)
                 <textarea value={note} onChange={(e) => setNoteText(e.target.value)} rows={3} maxLength={MAX_NOTE + 50} disabled={busy} placeholder="For example: logo on the left chest"
@@ -131,11 +148,11 @@ export default function ProductPickDrawer({ product, item, line, editable, reaso
                 </div>
               )}
               {onList ? (
-                <button type="button" className={`${primary} w-full`} disabled={busy || noteTooLong || !noteChanged} onClick={saveNote}>
-                  {busy ? 'Saving…' : noteChanged ? 'Save note' : 'On shortlist'}
+                <button type="button" className={`${primary} w-full`} disabled={busy || missingColor || noteTooLong || !noteChanged} onClick={saveNote}>
+                  {busy ? 'Saving…' : noteChanged ? 'Save changes' : 'On shortlist'}
                 </button>
               ) : (
-                <button type="button" className={`${primary} w-full`} disabled={busy || noteTooLong} onClick={add}>{busy ? 'Adding…' : 'Add to shortlist'}</button>
+                <button type="button" className={`${primary} w-full`} disabled={busy || missingColor || noteTooLong} onClick={add}>{busy ? 'Adding…' : 'Add to shortlist'}</button>
               )}
             </>
           ) : view === 'remove' ? (

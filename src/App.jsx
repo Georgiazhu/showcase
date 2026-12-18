@@ -739,8 +739,8 @@ export default function App() {
             line={line}
             editable={editor && !confirmed}
             reason={confirmed ? CONFIRMED_TEXT : !editor ? 'You can view the Shortlist. Changing it needs edit access from your company admin.' : ''}
-            onAdd={(note) => productAction(panel.productId, (no, rev) => pickProduct(no, panel.productId, note, rev))}
-            onSaveNote={(note) => productAction(panel.productId, (no, rev) => setLineNote(no, line.lineNo, note, rev))}
+            onAdd={(note, colorIds) => productAction(panel.productId, (no, rev) => pickProduct(no, item, note, rev, colorIds))}
+            onSaveNote={(note, colorIds) => productAction(panel.productId, (no, rev) => setLineNote(no, line.lineNo, note, rev, colorIds))}
             onRemove={() => productAction(panel.productId, (no, rev) => removeProduct(no, [line.lineNo], rev))}
             onClose={() => setPanel(null)}
             onOpenShortlist={() => setPanel({ type: 'shortlist' })}

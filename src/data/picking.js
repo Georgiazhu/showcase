@@ -2,7 +2,7 @@
  * Picking in a project's Showcase (project mode): changing the project's draft Shortlist, and the remembered project.
  *
  *   PUT /api/client/projects/:no/selection   line operations (add / update / remove) in ONE request with the draft's revision
- * The Shortlist holds products only (one line per product, an optional note); colours, sizes and quantities are chosen in the Portal
+ * The Shortlist holds products only (one line per product, an optional note); sizes and quantities are chosen in the Portal
  * when a purchase order is placed.
  * The remembered project is only a hint kept in localStorage per user (the Catalog's "Ask Cyndi" dialog preselects it); the server
  * checks company, capability, draft sheet, list and hidden products again on every call. Pure helpers here, no DOM.
@@ -82,20 +82,22 @@ export async function applyOps(projectNo, ops, revision) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw Object.assign(new Error('Invalid changes'), { code: 'INVALID_INPUT', status: 400 })
   return putOps(projectNo, ops, revision)
 }
-/** Adds ONE product to the draft Shortlist (product only; colours, sizes and quantities are chosen when a purchase order is placed). */
-export async function pickProduct(projectNo, productId, note, revision) {
+/** Adds ONE product to the draft Shortlist (product only; sizes and quantities are chosen when a purchase order is placed). */
+export async function pickProduct(projectNo, item, note, revision, colorIds) {
+  if (isHiddenProduct(item)) throw Object.assign(new Error('Product unavailable'), { code: 'NOT_IN_SHOWCASE' })
+  const productId = typeof item === 'string' ? item : item?.productId
   if (typeof productId !== 'string' || !productId) throw Object.assign(new Error('Invalid product'), { code: 'INVALID_INPUT', status: 400 })
-  const op = { op: 'add', productId }
+  const op = { op: 'add', productId, colorIds }
   const text = typeof note === 'string' ? note.trim() : ''
   if (text.length > MAX_NOTE) throw Object.assign(new Error('Note too long'), { code: 'INVALID_INPUT', status: 400 })
   if (text) op.note = text
   return putOps(projectNo, [op], revision)
 }
 /** Changes the note of one product line. */
-export async function setLineNote(projectNo, lineNo, note, revision) {
+export async function setLineNote(projectNo, lineNo, note, revision, colorIds) {
   const text = typeof note === 'string' ? note.trim() : ''
   if (!Number.isInteger(lineNo) || lineNo < 1 || text.length > MAX_NOTE) throw Object.assign(new Error('Invalid note'), { code: 'INVALID_INPUT', status: 400 })
-  return putOps(projectNo, [{ op: 'update', lineNo, note: text }], revision)
+  return putOps(projectNo, [{ op: 'update', lineNo, colorIds, note: text }], revision)
 }
 /** Takes every line of one product off the sheet in ONE request. */
 export async function removeProduct(projectNo, lineNos, revision) {
